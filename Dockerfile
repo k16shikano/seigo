@@ -23,10 +23,14 @@ RUN go build \
     -ldflags="-s -w" \
     -o seigo ./cmd/app
 
-# Build migration tool
+# Build migration tools
 RUN go build \
     -ldflags="-s -w" \
     -o migrate-page-sort ./cmd/migrate-page-sort
+
+RUN go build \
+    -ldflags="-s -w" \
+    -o migrate-erratum-multifield ./cmd/migrate-erratum-multifield
 
 # Runtime stage - use slim Debian for smaller size
 FROM debian:bookworm-slim
@@ -42,6 +46,7 @@ WORKDIR /app
 # Copy binaries from builder
 COPY --from=builder /app/seigo .
 COPY --from=builder /app/migrate-page-sort .
+COPY --from=builder /app/migrate-erratum-multifield .
 
 # Copy static files and templates
 COPY static ./static
