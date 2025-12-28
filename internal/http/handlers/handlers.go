@@ -278,10 +278,26 @@ func (h *Handler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 	pageLabel := r.FormValue("page_label")
 	itemType := r.FormValue("item_type")
 	body := r.FormValue("body")
+	location := r.FormValue("location")
+	correction := r.FormValue("correction")
+	note := r.FormValue("note")
 
 	if itemID == "" || editionID == "" || pageLabel == "" || itemType == "" {
 		http.Error(w, "Missing required fields", http.StatusBadRequest)
 		return
+	}
+
+	// Validate based on item type
+	if itemType == "erratum" {
+		if location == "" {
+			http.Error(w, "Location is required for erratum items", http.StatusBadRequest)
+			return
+		}
+	} else if itemType == "reference" {
+		if body == "" {
+			http.Error(w, "Body is required for reference items", http.StatusBadRequest)
+			return
+		}
 	}
 
 	// Get the item to access book_id
@@ -311,6 +327,7 @@ func (h *Handler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 
 	var isFixed bool
 	var fixedFromEditionID *string
+	var locationPtr, correctionPtr, notePtr *string
 
 	if itemType == "erratum" {
 		isFixedStr := r.FormValue("is_fixed")
@@ -322,10 +339,21 @@ func (h *Handler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 				fixedFromEditionID = &fixedFrom
 			}
 		}
+
+		// Set pointers for erratum fields
+		if location != "" {
+			locationPtr = &location
+		}
+		if correction != "" {
+			correctionPtr = &correction
+		}
+		if note != "" {
+			notePtr = &note
+		}
 	}
 
 	// Update item
-	err = h.DB.UpdateItem(itemID, itemType, body, isFixed, fixedFromEditionID, &user.GitHubID)
+	err = h.DB.UpdateItem(itemID, itemType, body, locationPtr, correctionPtr, notePtr, isFixed, fixedFromEditionID, &user.GitHubID)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -359,10 +387,26 @@ func (h *Handler) CreateItem(w http.ResponseWriter, r *http.Request) {
 	pageLabel := r.FormValue("page_label")
 	itemType := r.FormValue("item_type")
 	body := r.FormValue("body")
+	location := r.FormValue("location")
+	correction := r.FormValue("correction")
+	note := r.FormValue("note")
 
-	if editionID == "" || pageLabel == "" || itemType == "" || body == "" {
+	if editionID == "" || pageLabel == "" || itemType == "" {
 		http.Error(w, "Missing required fields", http.StatusBadRequest)
 		return
+	}
+
+	// Validate based on item type
+	if itemType == "erratum" {
+		if location == "" {
+			http.Error(w, "Location is required for erratum items", http.StatusBadRequest)
+			return
+		}
+	} else if itemType == "reference" {
+		if body == "" {
+			http.Error(w, "Body is required for reference items", http.StatusBadRequest)
+			return
+		}
 	}
 
 	// Get book_id from edition
@@ -414,6 +458,7 @@ func (h *Handler) CreateItem(w http.ResponseWriter, r *http.Request) {
 
 	var isFixed bool
 	var fixedFromEditionID *string
+	var locationPtr, correctionPtr, notePtr *string
 
 	if itemType == "erratum" {
 		isFixedStr := r.FormValue("is_fixed")
@@ -425,10 +470,21 @@ func (h *Handler) CreateItem(w http.ResponseWriter, r *http.Request) {
 				fixedFromEditionID = &fixedFrom
 			}
 		}
+
+		// Set pointers for erratum fields
+		if location != "" {
+			locationPtr = &location
+		}
+		if correction != "" {
+			correctionPtr = &correction
+		}
+		if note != "" {
+			notePtr = &note
+		}
 	}
 
 	// Save item with creator information
-	_, err = h.DB.CreateItem(editionID, pageNorm, itemType, body, isFixed, fixedFromEditionID, &user.GitHubID)
+	_, err = h.DB.CreateItem(editionID, pageNorm, itemType, body, locationPtr, correctionPtr, notePtr, isFixed, fixedFromEditionID, &user.GitHubID)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

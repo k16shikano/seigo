@@ -248,6 +248,7 @@ func (db *DB) UpsertPage(editionID, pageLabel string, pageSort *int) (string, er
 func (db *DB) GetPageItems(bookID, editionID, pageNorm string) ([]model.PageItem, error) {
 	rows, err := db.Query(`
 		SELECT i.id, i.book_id, i.edition_id, i.page_norm, i.item_type, i.body,
+		       i.location, i.correction, i.note,
 		       i.is_fixed, i.fixed_from_edition_id, i.created_by, i.updated_by,
 		       i.created_at, i.updated_at,
 		       u.github_id, u.github_username, u.github_name, u.github_avatar_url,
@@ -269,17 +270,27 @@ func (db *DB) GetPageItems(bookID, editionID, pageNorm string) ([]model.PageItem
 		var pageLabel sql.NullString
 		var createdAt, updatedAt string
 		var isFixed int
-		var fixedFromEditionID, createdBy, updatedBy sql.NullString
+		var fixedFromEditionID, createdBy, updatedBy, location, correction, note sql.NullString
 		var userGithubID, userGithubUsername sql.NullString
 		var userGithubName, userGithubAvatarURL sql.NullString
 
 		if err := rows.Scan(&item.ID, &item.BookID, &item.EditionID, &item.PageNorm, &item.ItemType, &item.Body,
+			&location, &correction, &note,
 			&isFixed, &fixedFromEditionID, &createdBy, &updatedBy, &createdAt, &updatedAt,
 			&userGithubID, &userGithubUsername, &userGithubName, &userGithubAvatarURL, &pageLabel); err != nil {
 			return nil, err
 		}
 
 		item.IsFixed = isFixed == 1
+		if location.Valid {
+			item.Location = &location.String
+		}
+		if correction.Valid {
+			item.Correction = &correction.String
+		}
+		if note.Valid {
+			item.Note = &note.String
+		}
 		if fixedFromEditionID.Valid {
 			item.FixedFromEditionID = &fixedFromEditionID.String
 		}
@@ -377,7 +388,7 @@ func (db *DB) GetOrCreatePageItem(editionID, pageNorm string) (*model.PageItem, 
 }
 
 // CreateItem creates a new item
-func (db *DB) CreateItem(editionID, pageNorm, itemType, body string, isFixed bool, fixedFromEditionID *string, createdBy *string) (string, error) {
+func (db *DB) CreateItem(editionID, pageNorm, itemType, body string, location, correction, note *string, isFixed bool, fixedFromEditionID *string, createdBy *string) (string, error) {
 	id := ulid.Make().String()
 	now := time.Now().UTC().Format(time.RFC3339)
 	isFixedInt := 0
@@ -393,9 +404,9 @@ func (db *DB) CreateItem(editionID, pageNorm, itemType, body string, isFixed boo
 	}
 
 	_, err = db.Exec(`
-		INSERT INTO items (id, book_id, edition_id, page_norm, item_type, body, is_fixed, fixed_from_edition_id, created_by, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`, id, bookID, editionID, pageNorm, itemType, body, isFixedInt, fixedFromEditionID, createdBy, now, now)
+		INSERT INTO items (id, book_id, edition_id, page_norm, item_type, body, location, correction, note, is_fixed, fixed_from_edition_id, created_by, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	`, id, bookID, editionID, pageNorm, itemType, body, location, correction, note, isFixedInt, fixedFromEditionID, createdBy, now, now)
 
 	return id, err
 }
@@ -405,20 +416,29 @@ func (db *DB) GetItem(itemID string) (*model.Item, error) {
 	var item model.Item
 	var createdAt, updatedAt string
 	var isFixed int
-	var fixedFromEditionID, createdBy, updatedBy sql.NullString
+	var fixedFromEditionID, createdBy, updatedBy, location, correction, note sql.NullString
 
 	err := db.QueryRow(`
-		SELECT id, book_id, edition_id, page_norm, item_type, body, is_fixed, fixed_from_edition_id, created_by, updated_by, created_at, updated_at
+		SELECT id, book_id, edition_id, page_norm, item_type, body, location, correction, note, is_fixed, fixed_from_edition_id, created_by, updated_by, created_at, updated_at
 		FROM items
 		WHERE id = ?
 	`, itemID).Scan(&item.ID, &item.BookID, &item.EditionID, &item.PageNorm, &item.ItemType, &item.Body,
-		&isFixed, &fixedFromEditionID, &createdBy, &updatedBy, &createdAt, &updatedAt)
+		&location, &correction, &note, &isFixed, &fixedFromEditionID, &createdBy, &updatedBy, &createdAt, &updatedAt)
 
 	if err != nil {
 		return nil, err
 	}
 
 	item.IsFixed = isFixed == 1
+	if location.Valid {
+		item.Location = &location.String
+	}
+	if correction.Valid {
+		item.Correction = &correction.String
+	}
+	if note.Valid {
+		item.Note = &note.String
+	}
 	if fixedFromEditionID.Valid {
 		item.FixedFromEditionID = &fixedFromEditionID.String
 	}
@@ -436,7 +456,7 @@ func (db *DB) GetItem(itemID string) (*model.Item, error) {
 }
 
 // UpdateItem updates an existing item (admin only)
-func (db *DB) UpdateItem(itemID, itemType, body string, isFixed bool, fixedFromEditionID *string, updatedBy *string) error {
+func (db *DB) UpdateItem(itemID, itemType, body string, location, correction, note *string, isFixed bool, fixedFromEditionID *string, updatedBy *string) error {
 	now := time.Now().UTC().Format(time.RFC3339)
 	isFixedInt := 0
 	if isFixed {
@@ -445,9 +465,9 @@ func (db *DB) UpdateItem(itemID, itemType, body string, isFixed bool, fixedFromE
 
 	_, err := db.Exec(`
 		UPDATE items
-		SET item_type = ?, body = ?, is_fixed = ?, fixed_from_edition_id = ?, updated_by = ?, updated_at = ?
+		SET item_type = ?, body = ?, location = ?, correction = ?, note = ?, is_fixed = ?, fixed_from_edition_id = ?, updated_by = ?, updated_at = ?
 		WHERE id = ?
-	`, itemType, body, isFixedInt, fixedFromEditionID, updatedBy, now, itemID)
+	`, itemType, body, location, correction, note, isFixedInt, fixedFromEditionID, updatedBy, now, itemID)
 
 	return err
 }
@@ -626,6 +646,7 @@ func (db *DB) UpdateItemStatus(itemID string, isFixed bool, fixedFromEditionID *
 func (db *DB) GetErrataByEdition(bookID, editionID string) ([]model.PageItem, error) {
 	rows, err := db.Query(`
 		SELECT i.id, i.book_id, i.edition_id, i.page_norm, i.item_type, i.body,
+		       i.location, i.correction, i.note,
 		       i.is_fixed, i.fixed_from_edition_id, i.created_by, i.updated_by,
 		       i.created_at, i.updated_at,
 		       p.page_label, p.page_sort
@@ -644,17 +665,27 @@ func (db *DB) GetErrataByEdition(bookID, editionID string) ([]model.PageItem, er
 		var item model.Item
 		var createdAt, updatedAt string
 		var isFixed int
-		var fixedFromEditionID, createdBy, updatedBy sql.NullString
+		var fixedFromEditionID, createdBy, updatedBy, location, correction, note sql.NullString
 		var pageLabel sql.NullString
 		var pageSort sql.NullInt64
 
 		if err := rows.Scan(&item.ID, &item.BookID, &item.EditionID, &item.PageNorm, &item.ItemType, &item.Body,
+			&location, &correction, &note,
 			&isFixed, &fixedFromEditionID, &createdBy, &updatedBy, &createdAt, &updatedAt,
 			&pageLabel, &pageSort); err != nil {
 			return nil, err
 		}
 
 		item.IsFixed = isFixed == 1
+		if location.Valid {
+			item.Location = &location.String
+		}
+		if correction.Valid {
+			item.Correction = &correction.String
+		}
+		if note.Valid {
+			item.Note = &note.String
+		}
 		if fixedFromEditionID.Valid {
 			item.FixedFromEditionID = &fixedFromEditionID.String
 		}

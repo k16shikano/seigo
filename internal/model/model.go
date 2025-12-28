@@ -44,7 +44,10 @@ type Item struct {
 	EditionID           string
 	PageNorm            string
 	ItemType            string // "erratum" or "reference"
-	Body                string
+	Body                string  // Used for reference items
+	Location            *string // Used for erratum items (required for erratum)
+	Correction          *string // Used for erratum items (optional)
+	Note                *string // Used for erratum items (optional)
 	IsFixed             bool
 	FixedFromEditionID  *string
 	CreatedBy           *string
