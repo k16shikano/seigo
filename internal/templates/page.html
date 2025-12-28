@@ -341,73 +341,46 @@
 <h2>{{.Edition.Label}} - ページ {{.Page.PageLabel}}</h2>
 
 <!-- メインコンテンツ: 清書済み正誤 -->
-{{if .PageItem}}
-{{if eq .PageItem.ItemType "erratum"}}
-{{if .PageItem.Location}}
+{{if .Errata}}
+{{range .Errata}}
 <section class="main-erratum">
     <h3>📝 このページの正誤</h3>
-
-    <div class="erratum-location">
-        <h4>📍 場所・問題箇所</h4>
-        <div class="erratum-body">
-            {{markdown .PageItem.Location}}
-        </div>
+    <div class="erratum-body">
+        {{markdown .CombinedBody}}
     </div>
-
-    {{if .PageItem.Correction}}
-    <div class="erratum-correction">
-        <h4>✏️ 訂正内容</h4>
-        <div class="erratum-body">
-            {{markdown .PageItem.Correction}}
-        </div>
-    </div>
-    {{end}}
-
-    {{if .PageItem.Note}}
-    <div class="erratum-note">
-        <h4>💡 備考</h4>
-        <div class="erratum-body">
-            {{markdown .PageItem.Note}}
-        </div>
-    </div>
-    {{end}}
-
     <div class="erratum-meta">
-        {{if .PageItem.Creator}}
-        <small>登録者: <a href="https://github.com/{{.PageItem.Creator.GitHubUsername}}" target="_blank">{{.PageItem.Creator.GitHubUsername}}</a></small>
+        {{if .Creator}}
+        <small>登録者: <a href="https://github.com/{{.Creator.GitHubUsername}}" target="_blank">{{.Creator.GitHubUsername}}</a></small>
         <small class="separator">|</small>
         {{end}}
-        <small>登録日時: {{.PageItem.CreatedAt.Format "2006-01-02 15:04:05"}}</small>
+        <small>登録日時: {{.CreatedAt.Format "2006-01-02 15:04:05"}}</small>
     </div>
 </section>
+{{end}}
 {{else}}
 <section class="main-erratum">
     <h3>📝 このページの正誤</h3>
     <p class="empty-erratum">まだ清書されていません。管理者が報告を確認して、正誤情報として清書します。</p>
 </section>
 {{end}}
-{{else if eq .PageItem.ItemType "reference"}}
-{{if .PageItem.Body}}
+
+<!-- 参考情報 -->
+{{if .References}}
+{{range .References}}
 <section class="main-erratum">
     <h3>📝 参考情報</h3>
     <div class="erratum-body">
-        {{markdown .PageItem.Body}}
+        {{markdown .Body}}
     </div>
     <div class="erratum-meta">
-        {{if .PageItem.Creator}}
-        <small>登録者: <a href="https://github.com/{{.PageItem.Creator.GitHubUsername}}" target="_blank">{{.PageItem.Creator.GitHubUsername}}</a></small>
+        {{if .Creator}}
+        <small>登録者: <a href="https://github.com/{{.Creator.GitHubUsername}}" target="_blank">{{.Creator.GitHubUsername}}</a></small>
         <small class="separator">|</small>
         {{end}}
-        <small>登録日時: {{.PageItem.CreatedAt.Format "2006-01-02 15:04:05"}}</small>
+        <small>登録日時: {{.CreatedAt.Format "2006-01-02 15:04:05"}}</small>
     </div>
 </section>
 {{end}}
-{{end}}
-{{else}}
-<section class="main-erratum">
-    <h3>📝 このページの正誤</h3>
-    <p class="empty-erratum">まだ清書されていません。管理者が報告を確認して、正誤情報として清書します。</p>
-</section>
 {{end}}
 
 <!-- コメント・報告セクション -->
@@ -544,80 +517,85 @@
     </form>
 </section>
 
+<!-- 既存アイテムの編集フォーム (管理者専用) -->
+{{if or .Errata .References}}
 <section class="edit-erratum admin-only">
-    {{if .PageItem}}
     <h3>🔧 正誤情報を編集 (管理者専用)</h3>
-    <p class="section-desc">報告をまとめて、正誤情報として清書できます。Markdown（GFM）で書式を整えることができます。</p>
-    <form action="/items/update" method="POST">
-        <input type="hidden" name="item_id" value="{{.PageItem.ID}}">
-        <input type="hidden" name="edition_id" value="{{.Edition.ID}}">
-        <input type="hidden" name="page_label" value="{{.Page.PageLabel}}">
 
-        <div>
-            <label>種類:</label>
-            <div>
-                <label>
-                    <input type="radio" name="item_type" value="erratum" id="type_erratum_edit" {{if eq .PageItem.ItemType "erratum"}}checked{{end}} onchange="toggleItemTypeFieldsEdit()">
-                    正誤
-                </label>
-                <label>
-                    <input type="radio" name="item_type" value="reference" id="type_reference_edit" {{if eq .PageItem.ItemType "reference"}}checked{{end}} onchange="toggleItemTypeFieldsEdit()">
-                    参考情報
-                </label>
-            </div>
-        </div>
+    {{range $index, $item := .Errata}}
+    <details style="margin-bottom: 1rem; border: 1px solid #ddd; padding: 1rem; border-radius: 4px;">
+        <summary style="cursor: pointer; font-weight: bold;">正誤を編集</summary>
+        <form action="/items/update" method="POST" style="margin-top: 1rem;">
+            <input type="hidden" name="item_id" value="{{$item.ID}}">
+            <input type="hidden" name="edition_id" value="{{$.Edition.ID}}">
+            <input type="hidden" name="page_label" value="{{$.Page.PageLabel}}">
+            <input type="hidden" name="item_type" value="erratum">
 
-        <!-- Erratum fields -->
-        <div id="erratum_fields_edit" {{if eq .PageItem.ItemType "reference"}}style="display: none;"{{end}}>
             <div>
-                <label for="location_edit">場所・問題箇所 (必須):</label>
-                <textarea id="location_edit" name="location" rows="2" required>{{if .PageItem.Location}}{{.PageItem.Location}}{{end}}</textarea>
+                <label for="location_edit_{{$index}}">場所・問題箇所 (必須):</label>
+                <textarea id="location_edit_{{$index}}" name="location" rows="2" required>{{if $item.Location}}{{$item.Location}}{{end}}</textarea>
             </div>
 
             <div>
-                <label for="correction_edit">訂正内容 (任意):</label>
-                <textarea id="correction_edit" name="correction" rows="6">{{if .PageItem.Correction}}{{.PageItem.Correction}}{{end}}</textarea>
+                <label for="correction_edit_{{$index}}">訂正内容 (任意):</label>
+                <textarea id="correction_edit_{{$index}}" name="correction" rows="6">{{if $item.Correction}}{{$item.Correction}}{{end}}</textarea>
             </div>
 
             <div>
-                <label for="note_edit">備考 (任意):</label>
-                <textarea id="note_edit" name="note" rows="3">{{if .PageItem.Note}}{{.PageItem.Note}}{{end}}</textarea>
+                <label for="note_edit_{{$index}}">備考 (任意):</label>
+                <textarea id="note_edit_{{$index}}" name="note" rows="3">{{if $item.Note}}{{$item.Note}}{{end}}</textarea>
             </div>
 
             <h4>修正状況</h4>
             <div>
                 <label>
-                    <input type="radio" name="is_fixed" value="false" {{if not .PageItem.IsFixed}}checked{{end}} onchange="toggleFixedFromEdit()">
+                    <input type="radio" name="is_fixed" value="false" {{if not $item.IsFixed}}checked{{end}}>
                     未修整
                 </label>
                 <label>
-                    <input type="radio" name="is_fixed" value="true" {{if .PageItem.IsFixed}}checked{{end}} onchange="toggleFixedFromEdit()">
+                    <input type="radio" name="is_fixed" value="true" {{if $item.IsFixed}}checked{{end}}>
                     修正済み
                 </label>
             </div>
 
-            <div id="fixed_from_field_edit" {{if not .PageItem.IsFixed}}style="display: none;"{{end}}>
-                <label for="fixed_from_edition_id_edit">どの版/刷から修正済みか:</label>
-                <select id="fixed_from_edition_id_edit" name="fixed_from_edition_id">
+            <div {{if not $item.IsFixed}}style="display: none;"{{end}}>
+                <label for="fixed_from_edition_id_edit_{{$index}}">どの版/刷から修正済みか:</label>
+                <select id="fixed_from_edition_id_edit_{{$index}}" name="fixed_from_edition_id">
                     <option value="">選択してください</option>
-                    {{range .Editions}}
-                    <option value="{{.ID}}" {{if and $.PageItem.FixedFromEdition (eq $.PageItem.FixedFromEdition.ID .ID)}}selected{{end}}>{{.Label}}</option>
+                    {{range $.Editions}}
+                    <option value="{{.ID}}" {{if and $item.FixedFromEdition (eq $item.FixedFromEdition.ID .ID)}}selected{{end}}>{{.Label}}</option>
                     {{end}}
                 </select>
             </div>
-        </div>
 
-        <!-- Reference fields -->
-        <div id="reference_fields_edit" {{if eq .PageItem.ItemType "erratum"}}style="display: none;"{{end}}>
+            <button type="submit">更新</button>
+        </form>
+    </details>
+    {{end}}
+
+    {{range $index, $item := .References}}
+    <details style="margin-bottom: 1rem; border: 1px solid #ddd; padding: 1rem; border-radius: 4px;">
+        <summary style="cursor: pointer; font-weight: bold;">参考情報を編集</summary>
+        <form action="/items/update" method="POST" style="margin-top: 1rem;">
+            <input type="hidden" name="item_id" value="{{$item.ID}}">
+            <input type="hidden" name="edition_id" value="{{$.Edition.ID}}">
+            <input type="hidden" name="page_label" value="{{$.Page.PageLabel}}">
+            <input type="hidden" name="item_type" value="reference">
+
             <div>
-                <label for="body_edit">内容:</label>
-                <textarea id="body_edit" name="body" rows="10">{{.PageItem.Body}}</textarea>
+                <label for="body_edit_ref_{{$index}}">内容:</label>
+                <textarea id="body_edit_ref_{{$index}}" name="body" rows="10">{{$item.Body}}</textarea>
             </div>
-        </div>
 
-        <button type="submit">更新</button>
-    </form>
-    {{else}}
+            <button type="submit">更新</button>
+        </form>
+    </details>
+    {{end}}
+</section>
+{{end}}
+
+<!-- 新規作成フォーム (管理者専用) -->
+<section class="create-erratum admin-only">
     <h3>✍️ 正誤情報を作成 (管理者専用)</h3>
     <p class="section-desc">報告をまとめて、正誤情報として清書できます。Markdown（GFM）で書式を整えることができます。</p>
     <form action="/items" method="POST">
@@ -688,7 +666,6 @@
 
         <button type="submit">作成</button>
     </form>
-    {{end}}
 </section>
 {{end}}
 

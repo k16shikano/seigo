@@ -90,6 +90,68 @@ type PageItem struct {
 	Reactions        []ReactionWithUser // Reactions to this item
 }
 
+// CombinedBody returns the combined markdown body for erratum items (checkbox format)
+func (p *PageItem) CombinedBody() string {
+	if p.ItemType != "erratum" || p.Location == nil {
+		return ""
+	}
+
+	var parts []string
+	checkbox := "- [ ] "
+	if p.IsFixed {
+		checkbox = "- [x] "
+	}
+	parts = append(parts, checkbox+*p.Location)
+
+	if p.Correction != nil && *p.Correction != "" {
+		// Add correction with 2-space indentation for each line
+		correctionLines := splitLines(*p.Correction)
+		for _, line := range correctionLines {
+			parts = append(parts, "  "+line)
+		}
+	}
+
+	if p.Note != nil && *p.Note != "" {
+		// Add note with 2-space indentation for each line
+		noteLines := splitLines(*p.Note)
+		for _, line := range noteLines {
+			parts = append(parts, "  "+line)
+		}
+	}
+
+	return joinLines(parts)
+}
+
+// Helper functions
+func splitLines(s string) []string {
+	// Split by \n but preserve empty lines
+	lines := make([]string, 0)
+	current := ""
+	for _, r := range s {
+		if r == '\n' {
+			lines = append(lines, current)
+			current = ""
+		} else if r != '\r' {
+			current += string(r)
+		}
+	}
+	if current != "" || len(lines) == 0 {
+		lines = append(lines, current)
+	}
+	return lines
+}
+
+func joinLines(lines []string) string {
+	result := ""
+	for i, line := range lines {
+		if i > 0 {
+			result += "\n"
+		}
+		result += line
+	}
+	return result
+}
+
 // PagePost is the display format for posts with creator information
 type PagePost struct {
 	Post

@@ -163,24 +163,30 @@ func (h *Handler) PageDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Get page item (if exists)
+	// Get all page items
 	items, err := h.DB.GetPageItems(bookID, editionID, pageNorm)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 
-	var pageItem *model.PageItem
-
-	// If page item exists, get reactions for it
-	if len(items) > 0 {
-		pageItem = &items[0]
-
-		// Get reactions for the erratum item
-		pageItem.Reactions, err = h.DB.GetReactionsByItem(pageItem.ID)
+	// Get reactions for each item
+	for i := range items {
+		items[i].Reactions, err = h.DB.GetReactionsByItem(items[i].ID)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
+		}
+	}
+
+	// Separate errata and references
+	var errata []model.PageItem
+	var references []model.PageItem
+	for _, item := range items {
+		if item.ItemType == "erratum" {
+			errata = append(errata, item)
+		} else if item.ItemType == "reference" {
+			references = append(references, item)
 		}
 	}
 
@@ -223,12 +229,14 @@ func (h *Handler) PageDetail(w http.ResponseWriter, r *http.Request) {
 	// Get user's reactions for this page if logged in
 	userReactions := make(map[string]string) // targetID -> reactionType
 	if user != nil {
-		if pageItem != nil {
-			userReaction, err := h.DB.GetUserReactionForTarget("item", pageItem.ID, user.GitHubID)
+		// Get reactions for all items
+		for _, item := range items {
+			userReaction, err := h.DB.GetUserReactionForTarget("item", item.ID, user.GitHubID)
 			if err == nil && userReaction != nil {
-				userReactions[pageItem.ID] = userReaction.ReactionType
+				userReactions[item.ID] = userReaction.ReactionType
 			}
 		}
+		// Get reactions for all posts
 		for i := range allPosts {
 			userReaction, err := h.DB.GetUserReactionForTarget("post", allPosts[i].ID, user.GitHubID)
 			if err == nil && userReaction != nil {
@@ -241,7 +249,8 @@ func (h *Handler) PageDetail(w http.ResponseWriter, r *http.Request) {
 		"Book":          book,
 		"Edition":       edition,
 		"Page":          pg,
-		"PageItem":      pageItem,
+		"Errata":        errata,
+		"References":    references,
 		"Posts":         allPosts,
 		"Editions":      editions,
 		"User":          user,
