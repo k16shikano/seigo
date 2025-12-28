@@ -82,6 +82,12 @@ func main() {
 
 		if len(checkboxes) == 0 {
 			// No checkboxes - move entire body to location
+			// Skip if body is empty
+			if strings.TrimSpace(item.Body) == "" {
+				log.Printf("Item %s: Empty body, skipping", item.ID)
+				skipped++
+				continue
+			}
 			log.Printf("Item %s: No checkboxes found, moving body to location", item.ID)
 			if !*dryRun {
 				_, err := db.Exec(`
@@ -102,6 +108,12 @@ func main() {
 
 		// First checkbox: update existing record
 		first := checkboxes[0]
+		// Skip if location is empty
+		if strings.TrimSpace(first.Location) == "" {
+			log.Printf("Item %s: First checkbox has empty location, skipping", item.ID)
+			skipped++
+			continue
+		}
 		if !*dryRun {
 			isFixed := 0
 			if first.IsFixed {
@@ -123,6 +135,11 @@ func main() {
 		// Subsequent checkboxes: create new records
 		for i := 1; i < len(checkboxes); i++ {
 			cb := checkboxes[i]
+			// Skip if location is empty
+			if strings.TrimSpace(cb.Location) == "" {
+				log.Printf("Item %s: Checkbox %d has empty location, skipping", item.ID, i)
+				continue
+			}
 			newID := ulid.Make().String()
 			now := time.Now().UTC().Format(time.RFC3339)
 
