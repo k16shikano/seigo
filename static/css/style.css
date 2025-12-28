@@ -258,6 +258,53 @@ button:hover {
     padding-top: 0.5rem;
 }
 
+/* Erratum Display Sections */
+.erratum-location {
+    margin-bottom: 1rem;
+}
+
+.erratum-correction {
+    margin-bottom: 1rem;
+    padding: 1rem;
+    background: #f0f8ff;
+    border-left: 4px solid #3498db;
+    border-radius: 4px;
+}
+
+.erratum-note {
+    margin-bottom: 1rem;
+    padding: 1rem;
+    background: #fffef0;
+    border-left: 4px solid #f39c12;
+    border-radius: 4px;
+}
+
+.erratum-body {
+    line-height: 1.6;
+}
+
+.main-erratum {
+    background-color: #fff;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+    border-left: 4px solid #e74c3c;
+}
+
+.main-erratum h3 {
+    color: #e74c3c;
+    margin-top: 0;
+    margin-bottom: 1rem;
+}
+
+.main-erratum h4 {
+    color: #34495e;
+    font-size: 1rem;
+    margin-top: 1rem;
+    margin-bottom: 0.5rem;
+}
+
 /* Sections */
 .create-book,
 .create-edition,

@@ -1247,7 +1247,7 @@ func (db *DB) GetPagesSummaryByEdition(bookID, editionID string, filterType stri
 			page_norm,
 			has_erratum,
 			has_post,
-			erratum_body,
+			erratum_location,
 			erratum_count,
 			post_count,
 			latest_created_at
@@ -1256,10 +1256,10 @@ func (db *DB) GetPagesSummaryByEdition(bookID, editionID string, filterType stri
 				p.page_label,
 				p.page_sort,
 				COALESCE(i.page_norm, posts.page_norm) as page_norm,
-				COALESCE(MAX(CASE WHEN i.item_type = 'erratum' AND i.body != '' THEN 1 ELSE 0 END), 0) as has_erratum,
+				COALESCE(MAX(CASE WHEN i.item_type = 'erratum' AND i.location IS NOT NULL AND i.location != '' THEN 1 ELSE 0 END), 0) as has_erratum,
 				CASE WHEN COUNT(DISTINCT posts.id) > 0 THEN 1 ELSE 0 END as has_post,
-				(SELECT body FROM items WHERE book_id = ? AND edition_id = ? AND page_norm = COALESCE(i.page_norm, posts.page_norm) AND item_type = 'erratum' AND body != '' ORDER BY created_at ASC LIMIT 1) as erratum_body,
-				COALESCE(SUM(CASE WHEN i.item_type = 'erratum' AND i.body != '' THEN 1 ELSE 0 END), 0) as erratum_count,
+				(SELECT location FROM items WHERE book_id = ? AND edition_id = ? AND page_norm = COALESCE(i.page_norm, posts.page_norm) AND item_type = 'erratum' AND location IS NOT NULL AND location != '' ORDER BY created_at ASC LIMIT 1) as erratum_location,
+				COALESCE(SUM(CASE WHEN i.item_type = 'erratum' AND i.location IS NOT NULL AND i.location != '' THEN 1 ELSE 0 END), 0) as erratum_count,
 				COUNT(DISTINCT posts.id) as post_count,
 				MAX(COALESCE(i.created_at, posts.created_at)) as latest_created_at
 			FROM (
@@ -1297,11 +1297,11 @@ func (db *DB) GetPagesSummaryByEdition(bookID, editionID string, filterType stri
 	for rows.Next() {
 		var summary model.PageSummary
 		var hasErratum, hasPost int
-		var erratumBody sql.NullString
+		var erratumLocation sql.NullString
 		var createdAt string
 
 		if err := rows.Scan(&summary.PageLabel, &summary.PageSort, &summary.PageNorm,
-			&hasErratum, &hasPost, &erratumBody, &summary.ErratumCount, &summary.PostCount,
+			&hasErratum, &hasPost, &erratumLocation, &summary.ErratumCount, &summary.PostCount,
 			&createdAt); err != nil {
 			return nil, err
 		}
@@ -1309,8 +1309,8 @@ func (db *DB) GetPagesSummaryByEdition(bookID, editionID string, filterType stri
 		summary.EditionID = editionID
 		summary.HasErratum = hasErratum == 1
 		summary.HasPost = hasPost == 1
-		if erratumBody.Valid {
-			summary.ErratumBody = erratumBody.String
+		if erratumLocation.Valid {
+			summary.ErratumLocation = erratumLocation.String
 		}
 		summary.CreatedAt, _ = time.Parse(time.RFC3339, createdAt)
 

@@ -133,14 +133,15 @@ type ReactionWithUser struct {
 
 // PageSummary represents a summary of items on a page for the errata list
 type PageSummary struct {
-	EditionID    string
-	PageNorm     string
-	PageLabel    string
-	PageSort     int
-	HasErratum   bool
-	HasPost      bool
-	ErratumBody  string // Body of the first erratum if exists
-	PostCount    int
-	ErratumCount int
-	CreatedAt    time.Time
+	EditionID       string
+	PageNorm        string
+	PageLabel       string
+	PageSort        int
+	HasErratum      bool
+	HasPost         bool
+	ErratumLocation string // Location of the first erratum if exists
+	ErratumBody     string // Body of the first reference if exists (for backward compat)
+	PostCount       int
+	ErratumCount    int
+	CreatedAt       time.Time
 }

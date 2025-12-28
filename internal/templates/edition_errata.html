@@ -59,7 +59,15 @@
                         <td>
                             <a href="/b/{{$.Book.ID}}/e/{{.EditionID}}/p/{{.PageLabel}}">p.{{.PageLabel}}</a>
                         </td>
-                        <td><div class="errata-preview">{{markdown .Body}}</div></td>
+                        <td>
+                            <div class="errata-preview">
+                                {{if eq .ItemType "erratum"}}
+                                {{if .Location}}{{markdown .Location}}{{end}}
+                                {{else}}
+                                {{if .Body}}{{markdown .Body}}{{end}}
+                                {{end}}
+                            </div>
+                        </td>
                         <td>
                             {{if .IsFixed}}
                             <span class="status-fixed">✅ 修正済み</span>

@@ -341,9 +341,55 @@
 <h2>{{.Edition.Label}} - ページ {{.Page.PageLabel}}</h2>
 
 <!-- メインコンテンツ: 清書済み正誤 -->
-{{if and .PageItem .PageItem.Body}}
+{{if .PageItem}}
+{{if eq .PageItem.ItemType "erratum"}}
+{{if .PageItem.Location}}
 <section class="main-erratum">
     <h3>📝 このページの正誤</h3>
+
+    <div class="erratum-location">
+        <h4>📍 場所・問題箇所</h4>
+        <div class="erratum-body">
+            {{markdown .PageItem.Location}}
+        </div>
+    </div>
+
+    {{if .PageItem.Correction}}
+    <div class="erratum-correction">
+        <h4>✏️ 訂正内容</h4>
+        <div class="erratum-body">
+            {{markdown .PageItem.Correction}}
+        </div>
+    </div>
+    {{end}}
+
+    {{if .PageItem.Note}}
+    <div class="erratum-note">
+        <h4>💡 備考</h4>
+        <div class="erratum-body">
+            {{markdown .PageItem.Note}}
+        </div>
+    </div>
+    {{end}}
+
+    <div class="erratum-meta">
+        {{if .PageItem.Creator}}
+        <small>登録者: <a href="https://github.com/{{.PageItem.Creator.GitHubUsername}}" target="_blank">{{.PageItem.Creator.GitHubUsername}}</a></small>
+        <small class="separator">|</small>
+        {{end}}
+        <small>登録日時: {{.PageItem.CreatedAt.Format "2006-01-02 15:04:05"}}</small>
+    </div>
+</section>
+{{else}}
+<section class="main-erratum">
+    <h3>📝 このページの正誤</h3>
+    <p class="empty-erratum">まだ清書されていません。管理者が報告を確認して、正誤情報として清書します。</p>
+</section>
+{{end}}
+{{else if eq .PageItem.ItemType "reference"}}
+{{if .PageItem.Body}}
+<section class="main-erratum">
+    <h3>📝 参考情報</h3>
     <div class="erratum-body">
         {{markdown .PageItem.Body}}
     </div>
@@ -355,6 +401,8 @@
         <small>登録日時: {{.PageItem.CreatedAt.Format "2006-01-02 15:04:05"}}</small>
     </div>
 </section>
+{{end}}
+{{end}}
 {{else}}
 <section class="main-erratum">
     <h3>📝 このページの正誤</h3>
@@ -509,42 +557,61 @@
             <label>種類:</label>
             <div>
                 <label>
-                    <input type="radio" name="item_type" value="erratum" id="type_erratum" {{if eq .PageItem.ItemType "erratum"}}checked{{end}} onchange="toggleFixFields()">
+                    <input type="radio" name="item_type" value="erratum" id="type_erratum_edit" {{if eq .PageItem.ItemType "erratum"}}checked{{end}} onchange="toggleItemTypeFieldsEdit()">
                     正誤
                 </label>
                 <label>
-                    <input type="radio" name="item_type" value="reference" id="type_reference" {{if eq .PageItem.ItemType "reference"}}checked{{end}} onchange="toggleFixFields()">
+                    <input type="radio" name="item_type" value="reference" id="type_reference_edit" {{if eq .PageItem.ItemType "reference"}}checked{{end}} onchange="toggleItemTypeFieldsEdit()">
                     参考情報
                 </label>
             </div>
         </div>
 
-        <div>
-            <label for="body">内容:</label>
-            <textarea id="body" name="body" rows="10" required>{{.PageItem.Body}}</textarea>
-        </div>
+        <!-- Erratum fields -->
+        <div id="erratum_fields_edit" {{if eq .PageItem.ItemType "reference"}}style="display: none;"{{end}}>
+            <div>
+                <label for="location_edit">場所・問題箇所 (必須):</label>
+                <textarea id="location_edit" name="location" rows="2" required>{{if .PageItem.Location}}{{.PageItem.Location}}{{end}}</textarea>
+            </div>
 
-        <div id="fix_fields">
-            <h4>修正状況 (正誤の場合)</h4>
+            <div>
+                <label for="correction_edit">訂正内容 (任意):</label>
+                <textarea id="correction_edit" name="correction" rows="6">{{if .PageItem.Correction}}{{.PageItem.Correction}}{{end}}</textarea>
+            </div>
+
+            <div>
+                <label for="note_edit">備考 (任意):</label>
+                <textarea id="note_edit" name="note" rows="3">{{if .PageItem.Note}}{{.PageItem.Note}}{{end}}</textarea>
+            </div>
+
+            <h4>修正状況</h4>
             <div>
                 <label>
-                    <input type="radio" name="is_fixed" value="false" {{if not .PageItem.IsFixed}}checked{{end}} onchange="toggleFixedFrom()">
+                    <input type="radio" name="is_fixed" value="false" {{if not .PageItem.IsFixed}}checked{{end}} onchange="toggleFixedFromEdit()">
                     未修整
                 </label>
                 <label>
-                    <input type="radio" name="is_fixed" value="true" {{if .PageItem.IsFixed}}checked{{end}} onchange="toggleFixedFrom()">
+                    <input type="radio" name="is_fixed" value="true" {{if .PageItem.IsFixed}}checked{{end}} onchange="toggleFixedFromEdit()">
                     修正済み
                 </label>
             </div>
 
-            <div id="fixed_from_field" {{if not .PageItem.IsFixed}}style="display: none;"{{end}}>
-                <label for="fixed_from_edition_id">どの版/刷から修正済みか:</label>
-                <select id="fixed_from_edition_id" name="fixed_from_edition_id">
+            <div id="fixed_from_field_edit" {{if not .PageItem.IsFixed}}style="display: none;"{{end}}>
+                <label for="fixed_from_edition_id_edit">どの版/刷から修正済みか:</label>
+                <select id="fixed_from_edition_id_edit" name="fixed_from_edition_id">
                     <option value="">選択してください</option>
                     {{range .Editions}}
                     <option value="{{.ID}}" {{if and $.PageItem.FixedFromEdition (eq $.PageItem.FixedFromEdition.ID .ID)}}selected{{end}}>{{.Label}}</option>
                     {{end}}
                 </select>
+            </div>
+        </div>
+
+        <!-- Reference fields -->
+        <div id="reference_fields_edit" {{if eq .PageItem.ItemType "erratum"}}style="display: none;"{{end}}>
+            <div>
+                <label for="body_edit">内容:</label>
+                <textarea id="body_edit" name="body" rows="10">{{.PageItem.Body}}</textarea>
             </div>
         </div>
 
@@ -561,42 +628,61 @@
             <label>種類:</label>
             <div>
                 <label>
-                    <input type="radio" name="item_type" value="erratum" id="type_erratum" checked onchange="toggleFixFields()">
+                    <input type="radio" name="item_type" value="erratum" id="type_erratum_create" checked onchange="toggleItemTypeFieldsCreate()">
                     正誤
                 </label>
                 <label>
-                    <input type="radio" name="item_type" value="reference" id="type_reference" onchange="toggleFixFields()">
+                    <input type="radio" name="item_type" value="reference" id="type_reference_create" onchange="toggleItemTypeFieldsCreate()">
                     参考情報
                 </label>
             </div>
         </div>
 
-        <div>
-            <label for="body">内容:</label>
-            <textarea id="body" name="body" rows="10" required placeholder="例: ○ページ目の図が間違っています。&#10;&#10;**誤**: ...&#10;**正**: ..."></textarea>
-        </div>
+        <!-- Erratum fields -->
+        <div id="erratum_fields_create">
+            <div>
+                <label for="location_create">場所・問題箇所 (必須):</label>
+                <textarea id="location_create" name="location" rows="2" required placeholder="例: p.5の図1.1"></textarea>
+            </div>
 
-        <div id="fix_fields">
-            <h4>修正状況 (正誤の場合)</h4>
+            <div>
+                <label for="correction_create">訂正内容 (任意):</label>
+                <textarea id="correction_create" name="correction" rows="6" placeholder="例:&#10;誤: 図1.1&#10;  なにかテキスト&#10;  ↓&#10;正: 図1.2&#10;  なにかテキスト"></textarea>
+            </div>
+
+            <div>
+                <label for="note_create">備考 (任意):</label>
+                <textarea id="note_create" name="note" rows="3" placeholder="例: （参考: ...）"></textarea>
+            </div>
+
+            <h4>修正状況</h4>
             <div>
                 <label>
-                    <input type="radio" name="is_fixed" value="false" checked onchange="toggleFixedFrom()">
+                    <input type="radio" name="is_fixed" value="false" checked onchange="toggleFixedFromCreate()">
                     未修整
                 </label>
                 <label>
-                    <input type="radio" name="is_fixed" value="true" onchange="toggleFixedFrom()">
+                    <input type="radio" name="is_fixed" value="true" onchange="toggleFixedFromCreate()">
                     修正済み
                 </label>
             </div>
 
-            <div id="fixed_from_field" style="display: none;">
-                <label for="fixed_from_edition_id">どの版/刷から修正済みか:</label>
-                <select id="fixed_from_edition_id" name="fixed_from_edition_id">
+            <div id="fixed_from_field_create" style="display: none;">
+                <label for="fixed_from_edition_id_create">どの版/刷から修正済みか:</label>
+                <select id="fixed_from_edition_id_create" name="fixed_from_edition_id">
                     <option value="">選択してください</option>
                     {{range .Editions}}
                     <option value="{{.ID}}">{{.Label}}</option>
                     {{end}}
                 </select>
+            </div>
+        </div>
+
+        <!-- Reference fields -->
+        <div id="reference_fields_create" style="display: none;">
+            <div>
+                <label for="body_create">内容:</label>
+                <textarea id="body_create" name="body" rows="10" placeholder="例: ○ページ目の図が間違っています。&#10;&#10;**誤**: ...&#10;**正**: ..."></textarea>
             </div>
         </div>
 
@@ -607,19 +693,58 @@
 {{end}}
 
 <script>
-function toggleFixFields() {
-    const isErratum = document.getElementById('type_erratum').checked;
-    document.getElementById('fix_fields').style.display = isErratum ? 'block' : 'none';
+// Edit form functions
+function toggleItemTypeFieldsEdit() {
+    const isErratum = document.getElementById('type_erratum_edit').checked;
+    document.getElementById('erratum_fields_edit').style.display = isErratum ? 'block' : 'none';
+    document.getElementById('reference_fields_edit').style.display = isErratum ? 'none' : 'block';
+
+    // Update required attribute
+    const locationField = document.getElementById('location_edit');
+    const bodyField = document.getElementById('body_edit');
+    if (locationField && bodyField) {
+        locationField.required = isErratum;
+        bodyField.required = !isErratum;
+    }
 }
 
-function toggleFixedFrom() {
+function toggleFixedFromEdit() {
     const isFixed = document.querySelector('input[name="is_fixed"]:checked').value === 'true';
-    document.getElementById('fixed_from_field').style.display = isFixed ? 'block' : 'none';
+    const fixedFromField = document.getElementById('fixed_from_field_edit');
+    if (fixedFromField) {
+        fixedFromField.style.display = isFixed ? 'block' : 'none';
+    }
+}
+
+// Create form functions
+function toggleItemTypeFieldsCreate() {
+    const isErratum = document.getElementById('type_erratum_create').checked;
+    document.getElementById('erratum_fields_create').style.display = isErratum ? 'block' : 'none';
+    document.getElementById('reference_fields_create').style.display = isErratum ? 'none' : 'block';
+
+    // Update required attribute
+    const locationField = document.getElementById('location_create');
+    const bodyField = document.getElementById('body_create');
+    if (locationField && bodyField) {
+        locationField.required = isErratum;
+        bodyField.required = !isErratum;
+    }
+}
+
+function toggleFixedFromCreate() {
+    const isFixed = document.querySelector('input[name="is_fixed"]:checked').value === 'true';
+    const fixedFromField = document.getElementById('fixed_from_field_create');
+    if (fixedFromField) {
+        fixedFromField.style.display = isFixed ? 'block' : 'none';
+    }
 }
 
 // Initialize on load
-if (document.getElementById('type_erratum')) {
-    toggleFixFields();
+if (document.getElementById('type_erratum_edit')) {
+    toggleItemTypeFieldsEdit();
+}
+if (document.getElementById('type_erratum_create')) {
+    toggleItemTypeFieldsCreate();
 }
 </script>
     </main>
