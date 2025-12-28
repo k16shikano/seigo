@@ -92,7 +92,7 @@ type PageItem struct {
 
 // CombinedBody returns the combined markdown body for erratum items (checkbox format)
 func (p *PageItem) CombinedBody() string {
-	if p.ItemType != "erratum" || p.Location == nil {
+	if p.ItemType != "erratum" {
 		return ""
 	}
 
@@ -101,7 +101,13 @@ func (p *PageItem) CombinedBody() string {
 	if p.IsFixed {
 		checkbox = "- [x] "
 	}
-	parts = append(parts, checkbox+*p.Location)
+
+	// Add location (or empty if nil)
+	locationText := ""
+	if p.Location != nil {
+		locationText = *p.Location
+	}
+	parts = append(parts, checkbox+locationText)
 
 	if p.Correction != nil && *p.Correction != "" {
 		// Add correction with 2-space indentation for each line
