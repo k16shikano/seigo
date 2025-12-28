@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.Book.Title}} - ページ {{.PageLabel}} (全版) - 書籍正誤管理</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+</head>
+<body>
+    <header>
+        <nav>
+            <a href="/">ホーム</a>
+            {{if .User}}
+            <span class="nav-separator">|</span>
+            <a href="/admin">管理画面</a>
+            <span class="nav-right">
+                <span class="user-info">{{.User.GitHubUsername}}</span>
+                <a href="/auth/logout">ログアウト</a>
+            </span>
+            {{else}}
+            <span class="nav-right">
+                <a href="/auth/login">ログイン</a>
+            </span>
+            {{end}}
+        </nav>
+    </header>
+    <main>
+        <nav class="breadcrumb">
+            <a href="/">ホーム</a> &gt;
+            <a href="/b/{{.Book.ID}}">{{.Book.Title}}</a> &gt;
+            ページ {{.PageLabel}} (全版横断)
+        </nav>
+
+        <h1>{{.Book.Title}}</h1>
+        <h2>ページ {{.PageLabel}} - 全版横断表示</h2>
+        <p class="lead">このページの正規化形式: <code>{{.PageNorm}}</code></p>
+
+        {{if .EditionPages}}
+            {{range .EditionPages}}
+            <section class="edition-page-section">
+                <h3>{{.Edition.Label}}</h3>
+
+                {{if .Items}}
+                <div class="items-list">
+                    {{range .Items}}
+                    <article class="item {{.ItemType}}">
+                        <div class="item-header">
+                            <span class="item-type">
+                                {{if eq .ItemType "erratum"}}正誤{{else}}参考情報{{end}}
+                            </span>
+                            {{if eq .ItemType "erratum"}}
+                            <span class="item-fix-status">
+                                {{if .IsFixed}}
+                                    {{if .FixedFromEdition}}
+                                    修正済み ({{.FixedFromEdition.Label}}から)
+                                    {{else}}
+                                    修正済み
+                                    {{end}}
+                                {{else}}
+                                未修整
+                                {{end}}
+                            </span>
+                            {{end}}
+                        </div>
+                        <div class="item-body">
+                            {{.Body}}
+                        </div>
+                        <div class="item-meta">
+                            <small>登録日時: {{.CreatedAt.Format "2006-01-02 15:04:05"}}</small>
+                            <span class="nav-separator">|</span>
+                            <a href="/b/{{$.Book.ID}}/e/{{.EditionID}}/p/{{$.Page.PageLabel}}">この版のページ詳細へ</a>
+                        </div>
+                    </article>
+                    {{end}}
+                </div>
+                {{else}}
+                <p class="no-items">この版のこのページには正誤・参考情報がありません</p>
+                {{end}}
+            </section>
+            {{end}}
+        {{else}}
+        <p>このページ ({{.PageLabel}}) はどの版にも存在しないか、まだ情報が登録されていません。</p>
+        {{end}}
+
+        <section class="back-link">
+            <a href="/b/{{.Book.ID}}">&larr; {{.Book.Title}} 正誤一覧へ戻る</a>
+        </section>
+    </main>
+    <footer>
+        <p>&copy; 2025 書籍正誤管理システム</p>
+    </footer>
+
+    <style>
+    .edition-page-section {
+        margin-bottom: 3rem;
+        padding-bottom: 2rem;
+        border-bottom: 2px solid #ecf0f1;
+    }
+
+    .edition-page-section:last-of-type {
+        border-bottom: none;
+    }
+
+    .no-items {
+        color: #7f8c8d;
+        font-style: italic;
+    }
+
+    .back-link {
+        margin-top: 2rem;
+        padding-top: 1rem;
+        border-top: 1px solid #ddd;
+    }
+
+    .back-link a {
+        color: #3498db;
+        text-decoration: none;
+        font-weight: bold;
+    }
+
+    .back-link a:hover {
+        text-decoration: underline;
+    }
+    </style>
+    <script>
+        // Initialize syntax highlighting
+        document.addEventListener('DOMContentLoaded', function() {
+            hljs.highlightAll();
+        });
+    </script>
+</body>
+</html>

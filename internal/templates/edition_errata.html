@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.Book.Title}} - {{.Edition.Label}} 正誤一覧 - 書籍正誤管理</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+</head>
+<body>
+    <header>
+        <nav>
+            <a href="/">ホーム</a>
+            {{if .User}}
+            <span class="nav-separator">|</span>
+            <a href="/admin">管理画面</a>
+            <span class="nav-right">
+                <span class="user-info">{{.User.GitHubUsername}}</span>
+                <a href="/auth/logout">ログアウト</a>
+            </span>
+            {{else}}
+            <span class="nav-right">
+                <a href="/auth/login">ログイン</a>
+            </span>
+            {{end}}
+        </nav>
+    </header>
+    <main>
+        <nav class="breadcrumb">
+            <a href="/">ホーム</a> &gt;
+            <a href="/b/{{.Book.ID}}">{{.Book.Title}}</a> &gt;
+            {{.Edition.Label}} 正誤一覧
+        </nav>
+
+        <h1>{{.Book.Title}}</h1>
+        <h2>{{.Edition.Label}} - 正誤一覧</h2>
+
+        <div class="actions">
+            <a href="/b/{{.Book.ID}}" class="btn-link">全版の正誤一覧を見る</a>
+            <span class="nav-separator">|</span>
+            <a href="/export/{{.Book.ID}}/e/{{.Edition.ID}}/errata.md" class="btn-link">📥 Markdownエクスポート</a>
+        </div>
+
+        {{if .Errata}}
+        <section class="errata-list">
+            <table class="errata-table">
+                <thead>
+                    <tr>
+                        <th>ページ</th>
+                        <th>内容</th>
+                        <th>状態</th>
+                        <th>登録日時</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .Errata}}
+                    <tr>
+                        <td>
+                            <a href="/b/{{$.Book.ID}}/e/{{.EditionID}}/p/{{.PageLabel}}">p.{{.PageLabel}}</a>
+                        </td>
+                        <td><div class="errata-preview">{{markdown .Body}}</div></td>
+                        <td>
+                            {{if .IsFixed}}
+                            <span class="status-fixed">✅ 修正済み</span>
+                            {{if .FixedFromEdition}}
+                            <br><small>({{.FixedFromEdition.Label}}から)</small>
+                            {{end}}
+                            {{else}}
+                            <span class="status-unfixed">❌ 未修整</span>
+                            {{end}}
+                        </td>
+                        <td><small>{{.CreatedAt.Format "2006-01-02"}}</small></td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </section>
+        {{else}}
+        <p class="no-errata">この版にはまだ正誤情報が登録されていません。</p>
+        {{end}}
+
+        <section class="back-link">
+            <a href="/b/{{.Book.ID}}">&larr; {{.Book.Title}} 正誤一覧へ戻る</a>
+        </section>
+    </main>
+    <footer>
+        <p>&copy; 2025 書籍正誤管理システム</p>
+    </footer>
+
+    <style>
+    .actions {
+        margin: 1.5rem 0;
+        padding: 1rem;
+        background-color: #f8f9fa;
+        border-radius: 4px;
+    }
+
+    .errata-preview {
+        max-height: 150px;
+        overflow: hidden;
+        line-height: 1.6;
+    }
+
+    .errata-preview p {
+        margin: 0.5rem 0;
+    }
+
+    .errata-preview code {
+        background-color: #f4f4f4;
+        padding: 0.2rem 0.4rem;
+        border-radius: 3px;
+        font-family: 'Courier New', monospace;
+        font-size: 0.9em;
+    }
+
+    .errata-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 1rem;
+    }
+
+    .errata-table thead {
+        background-color: #34495e;
+        color: white;
+    }
+
+    .errata-table th,
+    .errata-table td {
+        padding: 0.75rem;
+        text-align: left;
+        border-bottom: 1px solid #ddd;
+    }
+
+    .errata-table tbody tr:hover {
+        background-color: #f8f9fa;
+    }
+
+    .status-fixed {
+        color: #27ae60;
+        font-weight: bold;
+    }
+
+    .status-unfixed {
+        color: #e74c3c;
+        font-weight: bold;
+    }
+
+    .no-errata {
+        color: #7f8c8d;
+        font-style: italic;
+        margin: 2rem 0;
+    }
+
+    .back-link {
+        margin-top: 2rem;
+        padding-top: 1rem;
+        border-top: 1px solid #ddd;
+    }
+
+    .back-link a {
+        color: #3498db;
+        text-decoration: none;
+        font-weight: bold;
+    }
+
+    .back-link a:hover {
+        text-decoration: underline;
+    }
+
+    @media (max-width: 768px) {
+        .errata-table {
+            font-size: 0.85rem;
+        }
+
+        .errata-table th,
+        .errata-table td {
+            padding: 0.5rem;
+        }
+    }
+    </style>
+    <script>
+        // Initialize syntax highlighting
+        document.addEventListener('DOMContentLoaded', function() {
+            hljs.highlightAll();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+[Unit]
+Description=Seigo Book Errata Management System
+Documentation=https://github.com/YOUR-USERNAME/seigo
+After=network.target
+
+[Service]
+Type=simple
+User=seigo
+Group=seigo
+WorkingDirectory=/opt/seigo/app
+
+# Load environment variables from file
+EnvironmentFile=/opt/seigo/.env
+
+# Start command
+ExecStart=/opt/seigo/app/seigo -db ${DB_PATH} -listen ${LISTEN_ADDR}
+
+# Restart policy
+Restart=always
+RestartSec=10
+
+# Graceful shutdown
+TimeoutStopSec=30
+KillMode=mixed
+KillSignal=SIGTERM
+
+# Security settings
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/seigo/data
+
+# Resource limits
+MemoryMax=512M
+MemoryHigh=384M
+CPUQuota=100%
+TasksMax=100
+
+# File descriptor limits
+LimitNOFILE=4096
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=seigo
+
+[Install]
+WantedBy=multi-user.target

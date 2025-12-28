@@ -1,0 +1,41 @@
+# Git
+.git
+.gitignore
+
+# Documentation
+README.md
+DEPLOY.md
+deployment/
+scripts/
+
+# Development files
+.env
+.env.example
+.env.backup
+*.db
+*.db-*
+seigo.db*
+
+# Test files
+*_test.go
+cmd/testdata/
+cmd/gensession/
+
+# Build artifacts
+seigo
+testdata
+tmp/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

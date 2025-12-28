@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHubからインポート - 書籍正誤管理</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .import-container {
+            max-width: 900px;
+            margin: 2rem auto;
+            padding: 2rem;
+        }
+
+        .section {
+            background-color: white;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .section h2 {
+            margin-top: 0;
+            color: #2c3e50;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 0.5rem;
+        }
+
+        .step {
+            margin: 1.5rem 0;
+            padding: 1rem;
+            background-color: #f8f9fa;
+            border-left: 4px solid #3498db;
+        }
+
+        .step-number {
+            display: inline-block;
+            width: 2rem;
+            height: 2rem;
+            background-color: #3498db;
+            color: white;
+            border-radius: 50%;
+            text-align: center;
+            line-height: 2rem;
+            font-weight: bold;
+            margin-right: 0.5rem;
+        }
+
+        .code-block {
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            padding: 1rem;
+            border-radius: 4px;
+            overflow-x: auto;
+            font-family: 'Courier New', monospace;
+            margin: 1rem 0;
+        }
+
+        .warning {
+            background-color: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 1rem;
+            margin: 1rem 0;
+        }
+
+        .success {
+            background-color: #d4edda;
+            border-left: 4px solid #28a745;
+            padding: 1rem;
+            margin: 1rem 0;
+        }
+
+        textarea {
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+        }
+
+        .form-group {
+            margin: 1.5rem 0;
+        }
+
+        .form-group label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 0.5rem;
+            color: #2c3e50;
+        }
+
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 0.5rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+
+        .btn-import {
+            background-color: #3498db;
+            color: white;
+            padding: 0.75rem 2rem;
+            border: none;
+            border-radius: 4px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            margin-top: 1rem;
+        }
+
+        .btn-import:hover {
+            background-color: #2980b9;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <nav>
+            <a href="/">ホーム</a>
+            <span class="nav-separator">|</span>
+            <a href="/admin">管理画面</a>
+            {{if .User}}
+            <span class="nav-right">
+                <span class="user-info">{{.User.GitHubUsername}}</span>
+                <a href="/auth/logout">ログアウト</a>
+            </span>
+            {{end}}
+        </nav>
+    </header>
+    <main>
+        <div class="import-container">
+            <h1>GitHubからインポート</h1>
+
+            <div class="section">
+                <h2>📥 インポート手順</h2>
+
+                <div class="step">
+                    <span class="step-number">1</span>
+                    <strong>GitHubからエクスポート</strong>
+                    <p>まず、エクスポートツールをビルドします：</p>
+                    <div class="code-block">
+$ cd seigo<br>
+$ go build -o github-export ./cmd/github-export
+                    </div>
+                    <p>次に、GitHubリポジトリからissueをエクスポートします：</p>
+                    <div class="code-block">
+$ ./github-export -owner LambdaNote -repo errata-typesystems-1-1 -token ghp_YOUR_TOKEN -output export.json
+                    </div>
+                    <p><small>※ GitHub Personal Access Token は <a href="https://github.com/settings/tokens" target="_blank">https://github.com/settings/tokens</a> で作成できます（public_repoスコープが必要）</small></p>
+                </div>
+
+                <div class="step">
+                    <span class="step-number">2</span>
+                    <strong>エクスポートされたJSONを確認</strong>
+                    <p>export.json ファイルが正しく生成されたことを確認します。ファイルには以下の情報が含まれます：</p>
+                    <ul>
+                        <li>リポジトリ情報</li>
+                        <li>各issueのタイトル、本文、ページ番号</li>
+                        <li>各issueのコメント</li>
+                    </ul>
+                </div>
+
+                <div class="step">
+                    <span class="step-number">3</span>
+                    <strong>インポート先を選択</strong>
+                    <p>下のフォームで、インポート先の書籍と版を選択し、JSONデータを貼り付けます。</p>
+                </div>
+            </div>
+
+            <div class="warning">
+                <strong>⚠️ 注意事項</strong>
+                <ul>
+                    <li>インポートは追加のみで、既存のデータは上書きされません</li>
+                    <li>同じページに複数の正誤が存在する可能性があります</li>
+                    <li>GitHubユーザーは「gh_ユーザー名」という形式のIDで登録されます</li>
+                    <li>大量のデータをインポートする場合は時間がかかることがあります</li>
+                </ul>
+            </div>
+
+            <div class="section">
+                <h2>📤 インポート実行</h2>
+
+                <form action="/admin/import-execute" method="POST">
+                    <div class="form-group">
+                        <label for="book_id">書籍を選択:</label>
+                        <select id="book_id" name="book_id" required onchange="loadEditions()">
+                            <option value="">-- 書籍を選択 --</option>
+                            {{range .Books}}
+                            <option value="{{.ID}}">{{.Title}}</option>
+                            {{end}}
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="edition_id">版を選択:</label>
+                        <select id="edition_id" name="edition_id" required disabled>
+                            <option value="">-- まず書籍を選択してください --</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="json_data">エクスポートされたJSON:</label>
+                        <textarea id="json_data" name="json_data" rows="15" placeholder='{"repository": "...", "exported_at": "...", "issues": [...]}' required></textarea>
+                    </div>
+
+                    <button type="submit" class="btn-import">インポート実行</button>
+                </form>
+            </div>
+        </div>
+    </main>
+    <footer>
+        <p>&copy; 2025 書籍正誤管理システム</p>
+    </footer>
+
+    <script>
+    async function loadEditions() {
+        const bookSelect = document.getElementById('book_id');
+        const editionSelect = document.getElementById('edition_id');
+        const bookID = bookSelect.value;
+
+        if (!bookID) {
+            editionSelect.disabled = true;
+            editionSelect.innerHTML = '<option value="">-- まず書籍を選択してください --</option>';
+            return;
+        }
+
+        try {
+            const response = await fetch(`/api/books/${bookID}/editions`);
+            const editions = await response.json();
+
+            editionSelect.innerHTML = '<option value="">-- 版を選択 --</option>';
+            editions.forEach(edition => {
+                const option = document.createElement('option');
+                option.value = edition.id;
+                option.textContent = edition.label;
+                editionSelect.appendChild(option);
+            });
+            editionSelect.disabled = false;
+        } catch (error) {
+            console.error('Failed to load editions:', error);
+            editionSelect.innerHTML = '<option value="">-- エラーが発生しました --</option>';
+        }
+    }
+    </script>
+</body>
+</html>

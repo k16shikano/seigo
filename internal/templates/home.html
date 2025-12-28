@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>書籍正誤管理システム</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .book-list-home {
+            list-style: none;
+            padding: 0;
+        }
+
+        .book-list-home li {
+            margin: 1rem 0;
+        }
+
+        .book-link {
+            display: flex;
+            align-items: center;
+            text-decoration: none;
+            color: #2c3e50;
+        }
+
+        .book-link:hover {
+            color: #3498db;
+        }
+
+        .book-cover-icon {
+            width: 40px;
+            height: 60px;
+            object-fit: cover;
+            border: 1px solid #ddd;
+            margin-right: 1rem;
+            flex-shrink: 0;
+        }
+
+        .book-title {
+            font-size: 1.1rem;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <nav>
+            <a href="/">ホーム</a>
+            {{if .User}}
+            <span class="nav-separator">|</span>
+            <a href="/admin">管理画面</a>
+            <span class="nav-right">
+                <span class="user-info">{{.User.GitHubUsername}}</span>
+                <a href="/auth/logout">ログアウト</a>
+            </span>
+            {{else}}
+            <span class="nav-right">
+                <a href="/auth/login">ログイン</a>
+            </span>
+            {{end}}
+        </nav>
+    </header>
+    <main>
+        <h1>書籍正誤管理システム</h1>
+        <p class="lead">書籍の正誤情報と参考情報を管理・閲覧できます</p>
+
+        <section class="search-sort-section">
+            <form method="GET" action="/" style="display: flex; gap: 1rem; align-items: flex-end; margin-bottom: 1.5rem;">
+                <div style="flex: 1;">
+                    <label for="search" style="display: block; margin-bottom: 0.25rem; font-size: 0.9rem;">書籍を検索:</label>
+                    <input type="text" id="search" name="search" value="{{.Search}}" placeholder="タイトルまたはIDで検索" style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px;">
+                </div>
+                <div style="min-width: 200px;">
+                    <label for="sort" style="display: block; margin-bottom: 0.25rem; font-size: 0.9rem;">並べ替え:</label>
+                    <select id="sort" name="sort" style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px;">
+                        <option value="updated_desc" {{if eq .Sort "updated_desc"}}selected{{end}}>更新日時（新しい順）</option>
+                        <option value="updated_asc" {{if eq .Sort "updated_asc"}}selected{{end}}>更新日時（古い順）</option>
+                        <option value="title_asc" {{if eq .Sort "title_asc"}}selected{{end}}>タイトル（昇順）</option>
+                        <option value="title_desc" {{if eq .Sort "title_desc"}}selected{{end}}>タイトル（降順）</option>
+                        <option value="created_desc" {{if eq .Sort "created_desc"}}selected{{end}}>作成日時（新しい順）</option>
+                        <option value="created_asc" {{if eq .Sort "created_asc"}}selected{{end}}>作成日時（古い順）</option>
+                    </select>
+                </div>
+                <div>
+                    <button type="submit" style="padding: 0.5rem 1.5rem; background-color: #3498db; color: white; border: none; border-radius: 4px; cursor: pointer;">適用</button>
+                    {{if or .Search (ne .Sort "updated_desc")}}
+                    <a href="/" style="display: inline-block; margin-left: 0.5rem; padding: 0.5rem 1rem; background-color: #95a5a6; color: white; text-decoration: none; border-radius: 4px;">リセット</a>
+                    {{end}}
+                </div>
+            </form>
+        </section>
+
+        <section class="books-section">
+            <h2>登録書籍{{if .Search}} - 検索結果{{end}}</h2>
+            {{if .Books}}
+            <ul class="book-list-home">
+                {{range .Books}}
+                <li>
+                    <a href="/b/{{.ID}}" class="book-link">
+                        {{if .CoverImagePath}}
+                        <img src="{{.CoverImagePath}}" alt="{{.Title}}" class="book-cover-icon">
+                        {{end}}
+                        <span class="book-title">{{.Title}}</span>
+                    </a>
+                </li>
+                {{end}}
+            </ul>
+            {{else}}
+            {{if .Search}}
+            <p>「{{.Search}}」に一致する書籍が見つかりませんでした。</p>
+            <p><a href="/">すべての書籍を表示</a></p>
+            {{else}}
+            <p>まだ書籍が登録されていません。</p>
+            {{if .User}}
+            <p><a href="/admin">管理画面</a>から書籍を登録できます。</p>
+            {{else}}
+            <p>書籍を登録するには<a href="/auth/login">ログイン</a>してください。</p>
+            {{end}}
+            {{end}}
+            {{end}}
+        </section>
+    </main>
+    <footer>
+        <p>&copy; 2025 書籍正誤管理システム</p>
+    </footer>
+</body>
+</html>

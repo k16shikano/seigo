@@ -1,0 +1,626 @@
+package handlers
+
+import (
+	"database/sql"
+	"html/template"
+	"net/http"
+	"seigo/internal/auth"
+	"seigo/internal/db"
+	"seigo/internal/http/middleware"
+	"seigo/internal/model"
+	"seigo/internal/page"
+	"strconv"
+	"strings"
+)
+
+type Handler struct {
+	DB             *db.DB
+	Templates      *template.Template
+	GitHubConfig   *auth.GitHubConfig
+	SessionManager *auth.SessionManager
+}
+
+// Home shows the list of all books
+func (h *Handler) Home(w http.ResponseWriter, r *http.Request) {
+	// Get search and sort parameters from query
+	search := r.URL.Query().Get("search")
+	sortBy := r.URL.Query().Get("sort")
+	if sortBy == "" {
+		sortBy = "updated_desc" // Default: most recently updated
+	}
+
+	books, err := h.DB.GetBooksWithFilter(search, sortBy)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Get user from context (set by middleware)
+	user := middleware.GetUserFromContext(r.Context())
+
+	data := map[string]interface{}{
+		"Books":  books,
+		"User":   user,
+		"Search": search,
+		"Sort":   sortBy,
+	}
+
+	if err := h.Templates.ExecuteTemplate(w, "home.html", data); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}
+
+// BookDetail shows a book and its editions
+func (h *Handler) BookDetail(w http.ResponseWriter, r *http.Request) {
+	bookID := strings.TrimPrefix(r.URL.Path, "/b/")
+	if idx := strings.Index(bookID, "/"); idx != -1 {
+		bookID = bookID[:idx]
+	}
+
+	book, err := h.DB.GetBook(bookID)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			http.NotFound(w, r)
+			return
+		}
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	editions, err := h.DB.GetEditionsByBook(bookID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Get user from context
+	user := middleware.GetUserFromContext(r.Context())
+
+	// Check if user is book admin or system admin
+	isBookAdmin := false
+	if user != nil {
+		isBookAdmin, _ = h.DB.IsBookAdmin(bookID, user.GitHubID)
+		// System admins can manage all books
+		if !isBookAdmin {
+			isBookAdmin = h.IsSystemAdminOrInDB(user.GitHubID)
+		}
+	}
+
+	// Get recent errata for all editions (to display on book top page)
+	type EditionErrata struct {
+		Edition model.Edition
+		Errata  []model.PageItem
+	}
+	var recentErrata []EditionErrata
+	for _, edition := range editions {
+		errata, err := h.DB.GetErrataByEdition(edition.BookID, edition.ID)
+		if err != nil {
+			continue
+		}
+		// Limit to first 5 errata per edition for book top page
+		if len(errata) > 5 {
+			errata = errata[:5]
+		}
+		if len(errata) > 0 {
+			recentErrata = append(recentErrata, EditionErrata{
+				Edition: edition,
+				Errata:  errata,
+			})
+		}
+	}
+
+	data := map[string]interface{}{
+		"Book":         book,
+		"Editions":     editions,
+		"User":         user,
+		"IsBookAdmin":  isBookAdmin,
+		"RecentErrata": recentErrata,
+	}
+
+	if err := h.Templates.ExecuteTemplate(w, "book.html", data); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}
+
+// PageDetail shows a specific page in an edition
+func (h *Handler) PageDetail(w http.ResponseWriter, r *http.Request) {
+	// Parse URL: /b/{book_id}/e/{edition_id}/p/{page_label}
+	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/b/"), "/")
+	if len(parts) < 5 {
+		http.NotFound(w, r)
+		return
+	}
+
+	bookID := parts[0]
+	editionID := parts[2]
+	pageLabel := parts[4]
+
+	// Get book
+	book, err := h.DB.GetBook(bookID)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	// Get edition
+	edition, err := h.DB.GetEdition(bookID, editionID)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	// Upsert page
+	pageNorm, err := h.DB.UpsertPage(editionID, pageLabel, nil)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Get page
+	pg, err := h.DB.GetPage(bookID, editionID, pageNorm)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Get page item (if exists)
+	items, err := h.DB.GetPageItems(bookID, editionID, pageNorm)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	var pageItem *model.PageItem
+
+	// If page item exists, get reactions for it
+	if len(items) > 0 {
+		pageItem = &items[0]
+
+		// Get reactions for the erratum item
+		pageItem.Reactions, err = h.DB.GetReactionsByItem(pageItem.ID)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+	}
+
+	// Get all posts for this page (not just for items)
+	allPosts, err := h.DB.GetPostsByPage(bookID, editionID, pageNorm)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Load reactions for each post
+	for i := range allPosts {
+		allPosts[i].Reactions, err = h.DB.GetReactionsByTarget("post", allPosts[i].ID)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+	}
+
+	// Get all editions for this book (for the fixed_from dropdown)
+	editions, err := h.DB.GetEditionsByBook(bookID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Get user from context
+	user := middleware.GetUserFromContext(r.Context())
+
+	// Check if user is book admin or system admin
+	isBookAdmin := false
+	if user != nil {
+		isBookAdmin, _ = h.DB.IsBookAdmin(bookID, user.GitHubID)
+		// System admins can manage all books
+		if !isBookAdmin {
+			isBookAdmin = h.IsSystemAdminOrInDB(user.GitHubID)
+		}
+	}
+
+	// Get user's reactions for this page if logged in
+	userReactions := make(map[string]string) // targetID -> reactionType
+	if user != nil {
+		if pageItem != nil {
+			userReaction, err := h.DB.GetUserReactionForTarget("item", pageItem.ID, user.GitHubID)
+			if err == nil && userReaction != nil {
+				userReactions[pageItem.ID] = userReaction.ReactionType
+			}
+		}
+		for i := range allPosts {
+			userReaction, err := h.DB.GetUserReactionForTarget("post", allPosts[i].ID, user.GitHubID)
+			if err == nil && userReaction != nil {
+				userReactions[allPosts[i].ID] = userReaction.ReactionType
+			}
+		}
+	}
+
+	data := map[string]interface{}{
+		"Book":          book,
+		"Edition":       edition,
+		"Page":          pg,
+		"PageItem":      pageItem,
+		"Posts":         allPosts,
+		"Editions":      editions,
+		"User":          user,
+		"IsBookAdmin":   isBookAdmin,
+		"UserReactions": userReactions,
+	}
+
+	if err := h.Templates.ExecuteTemplate(w, "page.html", data); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}
+
+// UpdateItem handles item update (admin only)
+func (h *Handler) UpdateItem(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	// Require authentication
+	user := middleware.GetUserFromContext(r.Context())
+	if user == nil {
+		http.Redirect(w, r, "/auth/login", http.StatusSeeOther)
+		return
+	}
+
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	itemID := r.FormValue("item_id")
+	editionID := r.FormValue("edition_id")
+	pageLabel := r.FormValue("page_label")
+	itemType := r.FormValue("item_type")
+	body := r.FormValue("body")
+
+	if itemID == "" || editionID == "" || pageLabel == "" || itemType == "" {
+		http.Error(w, "Missing required fields", http.StatusBadRequest)
+		return
+	}
+
+	// Get the item to access book_id
+	item, err := h.DB.GetItem(itemID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Check if user is book admin
+	edition, err := h.DB.GetEdition(item.BookID, editionID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	isBookAdmin, err := h.DB.IsBookAdmin(edition.BookID, user.GitHubID)
+	if err != nil {
+		http.Error(w, "Error checking permissions", http.StatusInternalServerError)
+		return
+	}
+	// System admins can manage all books
+	if !isBookAdmin && !h.IsSystemAdminOrInDB(user.GitHubID) {
+		http.Error(w, "Forbidden: You are not an admin for this book", http.StatusForbidden)
+		return
+	}
+
+	var isFixed bool
+	var fixedFromEditionID *string
+
+	if itemType == "erratum" {
+		isFixedStr := r.FormValue("is_fixed")
+		isFixed = isFixedStr == "true"
+
+		if isFixed {
+			fixedFrom := r.FormValue("fixed_from_edition_id")
+			if fixedFrom != "" {
+				fixedFromEditionID = &fixedFrom
+			}
+		}
+	}
+
+	// Update item
+	err = h.DB.UpdateItem(itemID, itemType, body, isFixed, fixedFromEditionID, &user.GitHubID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Redirect back to the page
+	http.Redirect(w, r, "/b/"+edition.BookID+"/e/"+editionID+"/p/"+pageLabel, http.StatusSeeOther)
+}
+
+// CreateItem handles item creation
+func (h *Handler) CreateItem(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	// Require authentication for posting
+	user := middleware.GetUserFromContext(r.Context())
+	if user == nil {
+		// Save the return URL and redirect to login
+		http.Redirect(w, r, "/auth/login", http.StatusSeeOther)
+		return
+	}
+
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	editionID := r.FormValue("edition_id")
+	pageLabel := r.FormValue("page_label")
+	itemType := r.FormValue("item_type")
+	body := r.FormValue("body")
+
+	if editionID == "" || pageLabel == "" || itemType == "" || body == "" {
+		http.Error(w, "Missing required fields", http.StatusBadRequest)
+		return
+	}
+
+	// Get book_id from edition
+	var bookID string
+	err := h.DB.QueryRow("SELECT book_id FROM editions WHERE id = ?", editionID).Scan(&bookID)
+	if err != nil {
+		http.Error(w, "Edition not found", http.StatusNotFound)
+		return
+	}
+
+	// Check if user is book admin (only admins can create items directly)
+	isBookAdmin, err := h.DB.IsBookAdmin(bookID, user.GitHubID)
+	if err != nil {
+		http.Error(w, "Error checking permissions", http.StatusInternalServerError)
+		return
+	}
+	// System admins can manage all books
+	isAdmin := isBookAdmin || h.IsSystemAdminOrInDB(user.GitHubID)
+	if !isAdmin {
+		http.Error(w, "Forbidden: Only book administrators can create items", http.StatusForbidden)
+		return
+	}
+
+	// Get edition for validation
+	edition, err := h.DB.GetEdition(bookID, editionID)
+	if err != nil {
+		http.Error(w, "Edition not found", http.StatusNotFound)
+		return
+	}
+
+	// Validate page label
+	maxPage := 0
+	if edition.PageCountHint != nil {
+		maxPage = *edition.PageCountHint
+	}
+	if errMsg := page.ValidatePageLabel(pageLabel, maxPage); errMsg != "" {
+		http.Error(w, errMsg, http.StatusBadRequest)
+		return
+	}
+
+	pageNorm := page.NormalizePageLabel(pageLabel)
+
+	// Ensure page exists (create if it doesn't)
+	_, err = h.DB.UpsertPage(editionID, pageLabel, nil)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	var isFixed bool
+	var fixedFromEditionID *string
+
+	if itemType == "erratum" {
+		isFixedStr := r.FormValue("is_fixed")
+		isFixed = isFixedStr == "true"
+
+		if isFixed {
+			fixedFrom := r.FormValue("fixed_from_edition_id")
+			if fixedFrom != "" {
+				fixedFromEditionID = &fixedFrom
+			}
+		}
+	}
+
+	// Save item with creator information
+	_, err = h.DB.CreateItem(editionID, pageNorm, itemType, body, isFixed, fixedFromEditionID, &user.GitHubID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Redirect back to the page
+	http.Redirect(w, r, "/b/"+edition.BookID+"/e/"+editionID+"/p/"+pageLabel, http.StatusSeeOther)
+}
+
+// CreateBook handles book creation
+func (h *Handler) CreateBook(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	id := r.FormValue("id")
+	title := r.FormValue("title")
+
+	if id == "" || title == "" {
+		http.Error(w, "Missing required fields", http.StatusBadRequest)
+		return
+	}
+
+	if err := h.DB.CreateBook(id, title); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	http.Redirect(w, r, "/b/"+id, http.StatusSeeOther)
+}
+
+// UpdateBook handles book metadata updates
+func (h *Handler) UpdateBook(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	bookID := r.FormValue("book_id")
+	title := r.FormValue("title")
+
+	if bookID == "" || title == "" {
+		http.Error(w, "Missing required fields", http.StatusBadRequest)
+		return
+	}
+
+	// Parse optional fields
+	var author, publisherURL, isbn, description *string
+	if a := r.FormValue("author"); a != "" {
+		author = &a
+	}
+	if p := r.FormValue("publisher_url"); p != "" {
+		publisherURL = &p
+	}
+	if i := r.FormValue("isbn"); i != "" {
+		isbn = &i
+	}
+	if d := r.FormValue("description"); d != "" {
+		description = &d
+	}
+
+	if err := h.DB.UpdateBook(bookID, title, author, publisherURL, isbn, description); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	http.Redirect(w, r, "/b/"+bookID, http.StatusSeeOther)
+}
+
+// CreatePost handles post/comment creation
+func (h *Handler) CreatePost(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	// Require authentication for posting
+	user := middleware.GetUserFromContext(r.Context())
+	if user == nil {
+		http.Redirect(w, r, "/auth/login", http.StatusSeeOther)
+		return
+	}
+
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	editionID := r.FormValue("edition_id")
+	pageLabel := r.FormValue("page_label")
+	body := r.FormValue("body")
+
+	if editionID == "" || pageLabel == "" || body == "" {
+		http.Error(w, "Missing required fields", http.StatusBadRequest)
+		return
+	}
+
+	// Get book_id from edition
+	var bookID string
+	err := h.DB.QueryRow("SELECT book_id FROM editions WHERE id = ?", editionID).Scan(&bookID)
+	if err != nil {
+		http.Error(w, "Edition not found", http.StatusNotFound)
+		return
+	}
+
+	// Get edition for validation
+	edition, err := h.DB.GetEdition(bookID, editionID)
+	if err != nil {
+		http.Error(w, "Edition not found", http.StatusNotFound)
+		return
+	}
+
+	// Validate page label
+	maxPage := 0
+	if edition.PageCountHint != nil {
+		maxPage = *edition.PageCountHint
+	}
+	if errMsg := page.ValidatePageLabel(pageLabel, maxPage); errMsg != "" {
+		http.Error(w, errMsg, http.StatusBadRequest)
+		return
+	}
+
+	pageNorm := page.NormalizePageLabel(pageLabel)
+
+	// Get or create the PageItem for this page
+	pageItem, err := h.DB.GetOrCreatePageItem(editionID, pageNorm)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Create post attached to the PageItem
+	_, err = h.DB.CreatePost(editionID, pageNorm, &pageItem.ID, body, user.GitHubID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Redirect back to the page (edition already retrieved for validation)
+	http.Redirect(w, r, "/b/"+edition.BookID+"/e/"+editionID+"/p/"+pageLabel, http.StatusSeeOther)
+}
+
+// CreateEdition handles edition creation
+func (h *Handler) CreateEdition(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	id := r.FormValue("id")
+	bookID := r.FormValue("book_id")
+	label := r.FormValue("label")
+	editionOrderStr := r.FormValue("edition_order")
+
+	if id == "" || bookID == "" || label == "" || editionOrderStr == "" {
+		http.Error(w, "Missing required fields", http.StatusBadRequest)
+		return
+	}
+
+	editionOrder, err := strconv.Atoi(editionOrderStr)
+	if err != nil {
+		http.Error(w, "Invalid edition_order", http.StatusBadRequest)
+		return
+	}
+
+	var pageCountHint *int
+	if pch := r.FormValue("page_count_hint"); pch != "" {
+		if val, err := strconv.Atoi(pch); err == nil {
+			pageCountHint = &val
+		}
+	}
+
+	if err := h.DB.CreateEdition(id, bookID, label, editionOrder, pageCountHint); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	http.Redirect(w, r, "/b/"+bookID, http.StatusSeeOther)
+}

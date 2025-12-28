@@ -1,0 +1,57 @@
+# Fly.io configuration for Seigo
+# Copy this file to fly.toml and customize
+
+app = "your-app-name"  # Change this to your unique app name
+primary_region = "nrt"  # Tokyo region
+
+# Build configuration
+[build]
+
+# Environment variables (non-secret)
+[env]
+  DB_PATH = "/data/seigo.db"
+  LISTEN_ADDR = "0.0.0.0:8080"
+
+# HTTP service configuration
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = true
+  auto_start_machines = true
+  min_machines_running = 0
+
+  # Connection timeout
+  [http_service.concurrency]
+    type = "connections"
+    hard_limit = 25
+    soft_limit = 20
+
+# Mount persistent volume for SQLite database
+[[mounts]]
+  source = "seigo_data"
+  destination = "/data"
+
+# VM configuration (free tier)
+[[vm]]
+  memory = '256mb'
+  cpu_kind = 'shared'
+  cpus = 1
+
+# Health checks (optional)
+# Uncomment to enable health checks
+# [[services]]
+#   internal_port = 8080
+#   protocol = "tcp"
+#
+#   [[services.tcp_checks]]
+#     grace_period = "10s"
+#     interval = "15s"
+#     restart_limit = 0
+#     timeout = "2s"
+#
+#   [[services.http_checks]]
+#     interval = "30s"
+#     timeout = "5s"
+#     grace_period = "10s"
+#     method = "GET"
+#     path = "/"

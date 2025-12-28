@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.Book.Title}} - 書籍管理 - 書籍正誤管理</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .btn-danger-small {
+            padding: 0.15rem 0.4rem;
+            font-size: 0.75rem;
+            background-color: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 2px;
+            cursor: pointer;
+            margin: 0;
+            margin-left: 0.5rem;
+            vertical-align: baseline;
+        }
+
+        .btn-danger-small:hover {
+            background-color: #c82333;
+        }
+
+        .admin-table form {
+            display: inline;
+            margin: 0;
+            padding: 0;
+            line-height: 1;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <nav>
+            <a href="/">ホーム</a>
+            <span class="nav-separator">|</span>
+            <a href="/admin">管理画面</a>
+            <span class="nav-separator">|</span>
+            <a href="/b/{{.Book.ID}}">この書籍を閲覧</a>
+            {{if .User}}
+            <span class="nav-right">
+                <span class="user-info">{{.User.GitHubUsername}}</span>
+                <a href="/auth/logout">ログアウト</a>
+            </span>
+            {{end}}
+        </nav>
+    </header>
+    <main>
+        <h1>{{.Book.Title}} - 書籍管理</h1>
+
+        <section class="book-info-section">
+            <h2>書籍情報</h2>
+            <form action="/admin/books/update" method="POST">
+                <input type="hidden" name="book_id" value="{{.Book.ID}}">
+                <div>
+                    <label for="title">書籍タイトル:</label>
+                    <input type="text" id="title" name="title" value="{{.Book.Title}}" required placeholder="例: Go言語プログラミング">
+                </div>
+                <div>
+                    <label for="author">著者 (任意):</label>
+                    <input type="text" id="author" name="author" value="{{if .Book.Author}}{{.Book.Author}}{{end}}" placeholder="例: 山田太郎">
+                </div>
+                <div>
+                    <label for="publisher_url">出版社による書籍ページURL (任意):</label>
+                    <input type="url" id="publisher_url" name="publisher_url" value="{{if .Book.PublisherURL}}{{.Book.PublisherURL}}{{end}}" placeholder="例: https://example.com/books/go-programming">
+                    <small>書籍の詳細情報や購入ページへのリンクを設定できます</small>
+                </div>
+                <div>
+                    <label for="isbn">ISBN (任意):</label>
+                    <input type="text" id="isbn" name="isbn" value="{{if .Book.ISBN}}{{.Book.ISBN}}{{end}}" placeholder="例: 978-4-1234-5678-9">
+                </div>
+                <div>
+                    <label for="description">説明 (任意):</label>
+                    <textarea id="description" name="description" rows="3" placeholder="書籍の簡単な説明を入力してください">{{if .Book.Description}}{{.Book.Description}}{{end}}</textarea>
+                </div>
+                <button type="submit">更新</button>
+            </form>
+        </section>
+
+        <section class="cover-section">
+            <h2>書影（表紙画像）</h2>
+            {{if .Book.CoverImagePath}}
+            <div class="current-cover">
+                <img src="{{.Book.CoverImagePath}}" alt="{{.Book.Title}}" style="max-width: 200px; max-height: 300px; border: 1px solid #ddd;">
+                <div style="margin-top: 0.5rem;">
+                    <form action="/admin/books/delete-cover" method="POST" style="display: inline;" onsubmit="return confirm('本当に書影を削除しますか？');">
+                        <input type="hidden" name="book_id" value="{{.Book.ID}}">
+                        <button type="submit" class="btn-danger-small">削除</button>
+                    </form>
+                </div>
+            </div>
+            {{else}}
+            <p>まだ書影が登録されていません。</p>
+            {{end}}
+
+            <h3>書影をアップロード</h3>
+            <form action="/admin/books/upload-cover" method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="book_id" value="{{.Book.ID}}">
+                <div>
+                    <label for="cover_image">画像ファイル (JPEG/PNG, 最大10MB):</label>
+                    <input type="file" id="cover_image" name="cover_image" accept="image/jpeg,image/png" required>
+                </div>
+                <button type="submit">アップロード</button>
+            </form>
+        </section>
+
+        <section class="admins-section">
+            <h2>管理者</h2>
+            {{if .Admins}}
+            <ul class="admin-list">
+                {{range .Admins}}
+                <li>
+                    {{.GitHubUsername}}
+                    {{if .GitHubName}} ({{.GitHubName}}){{end}}
+                    <form action="/admin/book-admins/remove" method="POST" style="display: inline;" onsubmit="return confirm('本当にこの管理者を削除しますか？');">
+                        <input type="hidden" name="book_id" value="{{$.Book.ID}}">
+                        <input type="hidden" name="github_id" value="{{.GitHubID}}">
+                        <button type="submit" class="btn-danger-small">削除</button>
+                    </form>
+                </li>
+                {{end}}
+            </ul>
+            {{else}}
+            <p>管理者が登録されていません。</p>
+            {{end}}
+
+            <h3>管理者を追加</h3>
+            <form action="/admin/book-admins/add" method="POST">
+                <input type="hidden" name="book_id" value="{{.Book.ID}}">
+                <div>
+                    <label for="github_username">GitHub ユーザー名:</label>
+                    <input type="text" id="github_username" name="github_username" required placeholder="例: octocat">
+                    <small>GitHub APIでユーザー情報を取得します</small>
+                </div>
+                <button type="submit">追加</button>
+            </form>
+        </section>
+
+        <section class="create-edition">
+            <h2>版/刷の管理</h2>
+
+            {{if .Editions}}
+            <h3>登録済み版/刷</h3>
+            <table class="admin-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>ラベル</th>
+                        <th>順序</th>
+                        <th>ページ数</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .Editions}}
+                    <tr>
+                        <td><code>{{.ID}}</code></td>
+                        <td>{{.Label}}</td>
+                        <td>{{.EditionOrder}}</td>
+                        <td>{{if .PageCountHint}}{{.PageCountHint}}{{else}}-{{end}}</td>
+                        <td>
+                            <form action="/admin/editions/delete" method="POST" style="display: inline;" onsubmit="return confirm('本当に「{{.Label}}」を削除しますか？\n\nこの操作は取り消せません。\nページ、正誤情報、コメントなど、すべての関連データが削除されます。');">
+                                <input type="hidden" name="edition_id" value="{{.ID}}">
+                                <input type="hidden" name="book_id" value="{{$.Book.ID}}">
+                                <button type="submit" class="btn-danger-small">削除</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+            {{end}}
+
+            <h3>新しい版/刷を登録</h3>
+            <form action="/editions" method="POST">
+                <input type="hidden" name="book_id" value="{{.Book.ID}}">
+                <div>
+                    <label for="id">版ID:</label>
+                    <input type="text" id="id" name="id" required placeholder="例: 1st-1">
+                </div>
+                <div>
+                    <label for="label">版ラベル:</label>
+                    <input type="text" id="label" name="label" required placeholder="例: 第1版第1刷">
+                </div>
+                <div>
+                    <label for="edition_order">順序 (数値):</label>
+                    <input type="number" id="edition_order" name="edition_order" required placeholder="例: 1">
+                    <small>時系列順に整数で指定してください。小さい方が古い版です。</small>
+                </div>
+                <div>
+                    <label for="page_count_hint">推定ページ数 (任意):</label>
+                    <input type="number" id="page_count_hint" name="page_count_hint" placeholder="例: 350">
+                </div>
+                <button type="submit">登録</button>
+            </form>
+        </section>
+
+        <section class="pages-management">
+            <h2>登録済みページ</h2>
+            {{if .Pages}}
+            <p class="section-desc">
+                不正なページエントリー（ページ番号の誤り、テスト用データなど）を削除できます。<br>
+                <strong>警告:</strong> ページを削除すると、そのページに関連するすべての正誤情報とコメントも削除されます。
+            </p>
+            <table class="admin-table">
+                <thead>
+                    <tr>
+                        <th>版/刷</th>
+                        <th>ページ番号</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .Pages}}
+                    <tr>
+                        <td>{{.EditionLabel}}</td>
+                        <td>{{.PageLabel}}</td>
+                        <td>
+                            <form action="/admin/pages/delete" method="POST" style="display: inline;" onsubmit="return confirm('本当にページ「{{.PageLabel}}」を削除しますか？\n\nこの操作は取り消せません。\nこのページの正誤情報とコメントもすべて削除されます。');">
+                                <input type="hidden" name="edition_id" value="{{.EditionID}}">
+                                <input type="hidden" name="page_norm" value="{{.PageNorm}}">
+                                <input type="hidden" name="book_id" value="{{$.Book.ID}}">
+                                <button type="submit" class="btn-danger-small">削除</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+            {{else}}
+            <p>まだページが登録されていません。</p>
+            {{end}}
+        </section>
+    </main>
+    <footer>
+        <p>&copy; 2025 書籍正誤管理システム</p>
+    </footer>
+</body>
+</html>

@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.Book.Title}} - 正誤一覧 - 書籍正誤管理</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <style>
+        .book-header {
+            display: flex;
+            gap: 2rem;
+            margin: 2rem 0;
+            padding: 1.5rem;
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            border: 1px solid #e9ecef;
+        }
+
+        .book-cover {
+            flex-shrink: 0;
+        }
+
+        .book-info {
+            flex: 1;
+        }
+
+        .book-info h1 {
+            margin-top: 0;
+            margin-bottom: 0.5rem;
+            color: #2c3e50;
+        }
+
+        .book-author {
+            font-size: 1.1rem;
+            color: #555;
+            margin: 0.5rem 0;
+        }
+
+        .book-description {
+            color: #666;
+            line-height: 1.6;
+            margin: 1rem 0;
+        }
+
+        .book-meta {
+            display: flex;
+            gap: 1.5rem;
+            align-items: center;
+            margin-top: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .publisher-link {
+            display: inline-block;
+            padding: 0.5rem 1rem;
+            background-color: #3498db;
+            color: white;
+            text-decoration: none;
+            border-radius: 4px;
+            font-weight: 500;
+            transition: background-color 0.2s;
+        }
+
+        .publisher-link:hover {
+            background-color: #2980b9;
+        }
+
+        .book-isbn {
+            color: #7f8c8d;
+            font-size: 0.95rem;
+        }
+
+        @media (max-width: 768px) {
+            .book-header {
+                flex-direction: column;
+                gap: 1rem;
+            }
+
+            .book-cover {
+                text-align: center;
+            }
+        }
+
+        .edition-selector {
+            margin: 1.5rem 0;
+            padding: 1rem;
+            background-color: #f8f9fa;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .edition-selector label {
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .edition-selector select {
+            padding: 0.5rem 1rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 1rem;
+            background-color: white;
+            cursor: pointer;
+        }
+
+        .edition-selector select:focus {
+            outline: none;
+            border-color: #3498db;
+        }
+
+        .export-link {
+            margin-left: auto;
+            font-size: 0.9rem;
+        }
+
+        .export-link a {
+            color: #7f8c8d;
+            text-decoration: none;
+        }
+
+        .export-link a:hover {
+            color: #3498db;
+            text-decoration: underline;
+        }
+
+        .errata-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+
+        .errata-table thead {
+            background-color: #34495e;
+            color: white;
+        }
+
+        .errata-table th,
+        .errata-table td {
+            padding: 0.75rem;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .errata-table th {
+            white-space: nowrap;
+        }
+
+        .errata-table tbody tr:hover {
+            background-color: #f8f9fa;
+        }
+
+        .errata-preview {
+            max-height: 150px;
+            overflow: hidden;
+            line-height: 1.6;
+        }
+
+        .errata-preview p {
+            margin: 0.5rem 0;
+        }
+
+        .errata-preview code {
+            background-color: #f6f8fa;
+            padding: 0.2rem 0.4rem;
+            border-radius: 3px;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 0.9em;
+            color: #24292f;
+            border: 1px solid #d0d7de;
+        }
+
+        .errata-preview pre {
+            background-color: #0d1117;
+            padding: 1rem;
+            border-radius: 6px;
+            overflow-x: auto;
+            margin: 0.5rem 0;
+            border: 1px solid #30363d;
+        }
+
+        .errata-preview pre code {
+            background-color: transparent;
+            padding: 0;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 0.85em;
+            line-height: 1.5;
+            color: #c9d1d9;
+            border: none;
+        }
+
+        .status-fixed {
+            color: #27ae60;
+            font-weight: bold;
+        }
+
+        .status-unfixed {
+            color: #e74c3c;
+            font-weight: bold;
+        }
+
+        .no-errata {
+            color: #7f8c8d;
+            font-style: italic;
+            margin: 2rem 0;
+            text-align: center;
+            padding: 2rem;
+            background-color: #f8f9fa;
+            border-radius: 4px;
+        }
+
+        .back-link {
+            margin-top: 2rem;
+            padding-top: 1rem;
+            border-top: 1px solid #ddd;
+        }
+
+        .back-link a {
+            color: #3498db;
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        .back-link a:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 768px) {
+            .edition-selector {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .export-link {
+                margin-left: 0;
+            }
+
+            .errata-table {
+                font-size: 0.85rem;
+            }
+
+            .errata-table th,
+            .errata-table td {
+                padding: 0.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <nav>
+            <a href="/">ホーム</a>
+            {{if .User}}
+            <span class="nav-separator">|</span>
+            <a href="/admin">管理画面</a>
+            <span class="nav-right">
+                <span class="user-info">{{.User.GitHubUsername}}</span>
+                <a href="/auth/logout">ログアウト</a>
+            </span>
+            {{else}}
+            <span class="nav-right">
+                <a href="/auth/login">ログイン</a>
+            </span>
+            {{end}}
+        </nav>
+    </header>
+    <main>
+        <nav class="breadcrumb">
+            <a href="/">ホーム</a> &gt;
+            {{.Book.Title}}
+        </nav>
+
+        <div class="book-header">
+            {{if .Book.CoverImagePath}}
+            <div class="book-cover">
+                <img src="{{.Book.CoverImagePath}}" alt="{{.Book.Title}}" style="max-width: 150px; max-height: 225px; border: 1px solid #ddd; border-radius: 4px;">
+            </div>
+            {{end}}
+            <div class="book-info">
+                <h1>{{.Book.Title}}</h1>
+                {{if .Book.Author}}
+                <p class="book-author">著者: {{.Book.Author}}</p>
+                {{end}}
+                {{if .Book.Description}}
+                <div class="book-description">{{markdown .Book.Description}}</div>
+                {{end}}
+                <div class="book-meta">
+                    {{if .Book.PublisherURL}}
+                    <a href="{{.Book.PublisherURL}}" target="_blank" rel="noopener noreferrer" class="publisher-link">📚 出版社の書籍ページ</a>
+                    {{end}}
+                    {{if .Book.ISBN}}
+                    <span class="book-isbn">ISBN: {{.Book.ISBN}}</span>
+                    {{end}}
+                </div>
+            </div>
+        </div>
+
+        <h2>正誤一覧</h2>
+
+        {{if .Editions}}
+        <div class="edition-selector" data-book-id="{{.Book.ID}}">
+            <label for="edition-select">版・刷を選択:</label>
+            <select id="edition-select" onchange="changeEdition(this.value)">
+                {{range .Editions}}
+                <option value="{{.ID}}" {{if and $.SelectedEdition (eq $.SelectedEdition.ID .ID)}}selected{{end}}>
+                    {{.Label}}
+                </option>
+                {{end}}
+            </select>
+            {{if .SelectedEdition}}
+            <div class="export-link">
+                <a href="/export/{{.Book.ID}}/e/{{.SelectedEdition.ID}}/errata.md" title="Markdown形式でエクスポート">📥 Markdownエクスポート</a>
+            </div>
+            {{end}}
+        </div>
+
+        {{if .SelectedEdition}}
+        <div class="filter-section" style="margin: 1rem 0; padding: 0.75rem; background-color: #f8f9fa; border-radius: 4px; display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+            <label style="font-weight: bold; color: #2c3e50;">表示:</label>
+            <a href="/b/{{.Book.ID}}?edition={{.SelectedEdition.ID}}" class="filter-link {{if ne .FilterType "post"}}active{{end}}" style="padding: 0.4rem 0.8rem; border-radius: 4px; text-decoration: none; color: #555; background-color: {{if ne .FilterType "post"}}#3498db{{else}}white{{end}}; color: {{if ne .FilterType "post"}}white{{else}}#555{{end}}; border: 1px solid #ddd;">正誤あり</a>
+            <a href="/b/{{.Book.ID}}?edition={{.SelectedEdition.ID}}&filter=post" class="filter-link {{if eq .FilterType "post"}}active{{end}}" style="padding: 0.4rem 0.8rem; border-radius: 4px; text-decoration: none; background-color: {{if eq .FilterType "post"}}#3498db{{else}}white{{end}}; color: {{if eq .FilterType "post"}}white{{else}}#555{{end}}; border: 1px solid #ddd;">報告・コメントのみ</a>
+        </div>
+
+        <section class="errata-section">
+            {{if .Summaries}}
+            <table class="errata-table">
+                <thead>
+                    <tr>
+                        <th>ページ</th>
+                        <th>内容</th>
+                        <th>登録日時</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .Summaries}}
+                    <tr>
+                        <td>
+                            <a href="/b/{{$.Book.ID}}/e/{{.EditionID}}/p/{{.PageLabel}}">p.{{.PageLabel}}</a>
+                        </td>
+                        <td>
+                            {{if .HasErratum}}
+                            <div class="errata-preview">{{markdown .ErratumBody}}</div>
+                            {{else}}
+                            <div style="color: #7f8c8d; font-style: italic;">
+                                📝 報告・コメント {{.PostCount}}件
+                            </div>
+                            {{end}}
+                        </td>
+                        <td><small>{{.CreatedAt.Format "2006-01-02"}}</small></td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+            {{else}}
+            <p class="no-errata">該当する項目がありません</p>
+            {{end}}
+
+            {{if gt .TotalPages 1}}
+            <div class="pagination" style="margin: 2rem 0; display: flex; justify-content: center; gap: 0.5rem; align-items: center;">
+                {{if gt .CurrentPage 1}}
+                <a href="/b/{{$.Book.ID}}?edition={{$.SelectedEdition.ID}}{{if $.FilterType}}&filter={{$.FilterType}}{{end}}&page={{sub .CurrentPage 1}}" class="page-link" style="padding: 0.5rem 1rem; background-color: #3498db; color: white; text-decoration: none; border-radius: 4px;">&larr; 前へ</a>
+                {{else}}
+                <span class="page-link disabled" style="padding: 0.5rem 1rem; background-color: #ddd; color: #999; border-radius: 4px;">&larr; 前へ</span>
+                {{end}}
+
+                <span style="padding: 0.5rem 1rem; color: #555;">{{.CurrentPage}} / {{.TotalPages}} ページ (全{{.TotalItems}}件)</span>
+
+                {{if lt .CurrentPage .TotalPages}}
+                <a href="/b/{{$.Book.ID}}?edition={{$.SelectedEdition.ID}}{{if $.FilterType}}&filter={{$.FilterType}}{{end}}&page={{add .CurrentPage 1}}" class="page-link" style="padding: 0.5rem 1rem; background-color: #3498db; color: white; text-decoration: none; border-radius: 4px;">次へ &rarr;</a>
+                {{else}}
+                <span class="page-link disabled" style="padding: 0.5rem 1rem; background-color: #ddd; color: #999; border-radius: 4px;">次へ &rarr;</span>
+                {{end}}
+            </div>
+            {{end}}
+        </section>
+
+        <div class="page-check-section" style="margin: 2rem 0 1rem 0; padding: 1.5rem; background-color: #e8f4f8; border: 1px solid #3498db; border-radius: 4px;" data-book-id="{{.Book.ID}}" data-edition-id="{{.SelectedEdition.ID}}" data-max-page="{{if .SelectedEdition.PageCountHint}}{{.SelectedEdition.PageCountHint}}{{else}}0{{end}}">
+            <h3 style="margin-top: 0; color: #2c3e50;">📖 特定のページの正誤を確認する</h3>
+            <p style="color: #555; margin-bottom: 1rem;">ページ番号を入力すると、そのページの正誤情報や報告を確認できます。まだ報告されていない誤りがある場合は、報告することもできます。</p>
+            <form onsubmit="goToPage(event)" style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                <label for="page-input" style="font-weight: bold; color: #2c3e50;">ページ番号:</label>
+                <input type="text" id="page-input" placeholder="例: 42, i, a-1" required style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px; flex: 1; min-width: 200px;">
+                <button type="submit" style="padding: 0.5rem 1.5rem; background-color: #3498db; color: white; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">ページを確認</button>
+            </form>
+            <div id="validation-error" style="display: none; margin-top: 1rem; padding: 0.75rem; background-color: #f8d7da; border: 1px solid #f5c6cb; border-radius: 4px; color: #721c24;"></div>
+        </div>
+        {{end}}
+        {{else}}
+        <p class="no-errata">まだ版・刷が登録されていません。</p>
+        {{end}}
+    </main>
+    <footer>
+        <p>&copy; 2025 書籍正誤管理システム</p>
+    </footer>
+
+    <script>
+    function changeEdition(editionId) {
+        console.log('changeEdition called with:', editionId);
+        const editionSelector = document.querySelector('.edition-selector');
+        console.log('editionSelector:', editionSelector);
+        if (!editionSelector) {
+            console.error('Edition selector not found');
+            return;
+        }
+        const bookId = editionSelector.dataset.bookId;
+        console.log('bookId from dataset:', bookId);
+        const url = '/b/' + bookId + '?edition=' + editionId;
+        console.log('Navigating to:', url);
+        window.location.href = url;
+    }
+
+    function validatePageLabel(label, maxPage) {
+        label = label.trim();
+
+        // Check length
+        if (label.length === 0) {
+            return 'ページ番号を入力してください';
+        }
+        if (label.length > 30) {
+            return 'ページ番号は30文字以内で入力してください';
+        }
+
+        // Check for valid characters
+        const validCharsPattern = /^[a-zA-Zａ-ｚＡ-Ｚ0-9０-９\s\-．.，,－ー―—–]+$/;
+        if (!validCharsPattern.test(label)) {
+            return 'ページ番号に使用できない文字が含まれています';
+        }
+
+        // Normalize full-width to half-width
+        const normalized = label.replace(/[Ａ-Ｚａ-ｚ０-９]/g, function(s) {
+            return String.fromCharCode(s.charCodeAt(0) - 0xFEE0);
+        });
+
+        // Pattern matching
+        const patterns = [
+            /^[0-9]+$/,  // digits only
+            /^(i|ii|iii|iv|v|vi|vii|viii|ix|x|xi|xii|xiii|xiv|xv|xvi|xvii|xviii|xix|xx|xxi|xxii|xxiii|xxiv|xxv|xxx|xl|l|lx|lxx|lxxx|xc|c)$/i,  // roman numerals
+            /^[a-zA-Z0-9]+[\s\-]+[a-zA-Z0-9]+$/,  // section format (a-1, 3-2, etc)
+            /^appendix[\s\-]?[a-zA-Z]?[0-9]*$/i,  // appendix
+            /^(p|fig|figure|table|tbl|ch|chapter)\.?[\s\-]?[0-9]+[a-zA-Z]?$/i,  // with prefix
+            /^[a-zA-Z][0-9]+$/  // alphanumeric (a1, b2, etc)
+        ];
+
+        // Check if all digits
+        if (/^[0-9]+$/.test(normalized)) {
+            const num = parseInt(normalized, 10);
+            if (num <= 0) {
+                return 'ページ番号は1以上である必要があります';
+            }
+            if (maxPage > 0 && num > maxPage) {
+                return 'ページ番号がページ数を超えています（最大: ' + maxPage + '）';
+            }
+            return '';  // valid
+        }
+
+        // Check against patterns
+        for (let pattern of patterns) {
+            if (pattern.test(normalized)) {
+                return '';  // valid
+            }
+        }
+
+        return 'ページ番号の形式が不正です（例: 12, i, ii, a-1, appendix-a）';
+    }
+
+    function goToPage(event) {
+        event.preventDefault();
+        console.log('goToPage called');
+        const pageInput = document.getElementById('page-input');
+        const pageLabel = pageInput.value.trim();
+        console.log('pageLabel:', pageLabel);
+        const errorDiv = document.getElementById('validation-error');
+        const pageCheckSection = document.querySelector('.page-check-section');
+        console.log('pageCheckSection:', pageCheckSection);
+
+        if (!pageLabel) {
+            console.log('No page label entered');
+            return;
+        }
+
+        if (!pageCheckSection) {
+            console.error('Page check section not found');
+            return;
+        }
+
+        // Get data from data attributes
+        const bookId = pageCheckSection.dataset.bookId;
+        const editionId = pageCheckSection.dataset.editionId;
+        const maxPage = parseInt(pageCheckSection.dataset.maxPage, 10) || 0;
+        console.log('bookId:', bookId, 'editionId:', editionId, 'maxPage:', maxPage);
+
+        // Validate page label
+        const validationError = validatePageLabel(pageLabel, maxPage);
+        console.log('validationError:', validationError);
+
+        if (validationError) {
+            // Show error message
+            errorDiv.textContent = validationError;
+            errorDiv.style.display = 'block';
+            pageInput.focus();
+        } else {
+            // Valid - navigate to page
+            errorDiv.style.display = 'none';
+            const url = '/b/' + bookId + '/e/' + editionId + '/p/' + encodeURIComponent(pageLabel);
+            console.log('Navigating to:', url);
+            window.location.href = url;
+        }
+    }
+
+    // Hide error message when user starts typing
+    document.addEventListener('DOMContentLoaded', function() {
+        const pageInput = document.getElementById('page-input');
+        const errorDiv = document.getElementById('validation-error');
+        if (pageInput && errorDiv) {
+            pageInput.addEventListener('input', function() {
+                if (errorDiv.style.display !== 'none') {
+                    errorDiv.style.display = 'none';
+                }
+            });
+        }
+    });
+
+    // Initialize syntax highlighting
+    document.addEventListener('DOMContentLoaded', function() {
+        hljs.highlightAll();
+    });
+    </script>
+</body>
+</html>

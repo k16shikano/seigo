@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.Book.Title}} - 書籍正誤管理</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .book-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .book-cover-icon {
+            width: 50px;
+            height: 75px;
+            object-fit: cover;
+            border: 1px solid #ddd;
+            margin-right: 1rem;
+            flex-shrink: 0;
+        }
+
+        .book-header h1 {
+            margin: 0;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <nav>
+            <a href="/">ホーム</a>
+            {{if .User}}
+            <span class="nav-separator">|</span>
+            <a href="/admin">管理画面</a>
+            {{if .IsBookAdmin}}
+            <span class="nav-separator">|</span>
+            <a href="/b/{{.Book.ID}}/admin">この書籍を管理</a>
+            {{end}}
+            <span class="nav-right">
+                <span class="user-info">{{.User.GitHubUsername}}</span>
+                <a href="/auth/logout">ログアウト</a>
+            </span>
+            {{else}}
+            <span class="nav-right">
+                <a href="/auth/login">ログイン</a>
+            </span>
+            {{end}}
+        </nav>
+    </header>
+    <main>
+        <div class="book-header">
+            {{if .Book.CoverImagePath}}
+            <img src="{{.Book.CoverImagePath}}" alt="{{.Book.Title}}" class="book-cover-icon">
+            {{end}}
+            <h1>{{.Book.Title}}</h1>
+        </div>
+
+        <section class="page-search">
+            <h2>ページから正誤を探す</h2>
+            {{if .Editions}}
+            <form id="page-search-form">
+                <div class="form-row">
+                    <div class="form-col">
+                        <label for="edition_select">版/刷:</label>
+                        <select id="edition_select" name="edition">
+                            {{range .Editions}}
+                            <option value="{{.ID}}">{{.Label}}</option>
+                            {{end}}
+                        </select>
+                    </div>
+                    <div class="form-col">
+                        <label for="page_label">ページ番号:</label>
+                        <input type="text" id="page_label" name="page_label" placeholder="例: 12, i, ii, iii" required>
+                    </div>
+                    <div class="form-col">
+                        <button type="button" onclick="goToPage()">検索</button>
+                    </div>
+                </div>
+            </form>
+            {{else}}
+            <p>まだ版/刷が登録されていません。</p>
+            {{if .IsBookAdmin}}
+            <p><a href="/b/{{.Book.ID}}/admin">管理画面</a>から版/刷を登録してください。</p>
+            {{end}}
+            {{end}}
+        </section>
+
+        <section class="editions-info">
+            <h2>登録されている版/刷</h2>
+            {{if .Editions}}
+            <ul class="edition-list">
+                {{range .Editions}}
+                <li>
+                    <strong>{{.Label}}</strong>
+                    {{if .PageCountHint}}
+                    <span class="hint">(約{{.PageCountHint}}ページ)</span>
+                    {{end}}
+                    <span class="nav-separator">|</span>
+                    <a href="/b/{{$.Book.ID}}/e/{{.ID}}/errata">正誤一覧</a>
+                </li>
+                {{end}}
+            </ul>
+            {{else}}
+            <p>まだ版/刷が登録されていません。</p>
+            {{end}}
+        </section>
+
+        {{if .RecentErrata}}
+        <section class="recent-errata">
+            <h2>最近の正誤情報</h2>
+            <p class="section-desc">
+                <a href="/b/{{.Book.ID}}">すべての正誤情報を見る</a>
+            </p>
+            {{range .RecentErrata}}
+            <div class="edition-errata-summary">
+                <h3>{{.Edition.Label}}</h3>
+                <ul class="errata-summary-list">
+                    {{range .Errata}}
+                    <li>
+                        <a href="/b/{{$.Book.ID}}/e/{{.EditionID}}/p/{{.PageLabel}}">
+                            p.{{.PageLabel}}
+                        </a>
+                        : {{.Body}}
+                        {{if .IsFixed}}
+                        <span class="status-badge fixed">修正済み</span>
+                        {{else}}
+                        <span class="status-badge unfixed">未修整</span>
+                        {{end}}
+                    </li>
+                    {{end}}
+                </ul>
+            </div>
+            {{end}}
+        </section>
+        {{end}}
+    </main>
+    <footer>
+        <p>&copy; 2025 書籍正誤管理システム</p>
+    </footer>
+
+    <script>
+    function goToPage() {
+        const edition = document.getElementById('edition_select').value;
+        const pageLabel = document.getElementById('page_label').value.trim();
+        if (edition && pageLabel) {
+            window.location.href = '/b/{{.Book.ID}}/e/' + edition + '/p/' + encodeURIComponent(pageLabel);
+        } else {
+            alert('版/刷とページ番号を入力してください');
+        }
+    }
+
+    // Enter key support
+    document.getElementById('page_label').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            goToPage();
+        }
+    });
+    </script>
+</body>
+</html>
