@@ -48,7 +48,7 @@ COPY --from=builder /app/seigo .
 COPY --from=builder /app/migrate-page-sort .
 COPY --from=builder /app/migrate-erratum-multifield .
 
-# Copy static files and templates
+# Copy static files and templates (updated 2025-12-28)
 COPY static ./static
 COPY internal/templates ./internal/templates
 
