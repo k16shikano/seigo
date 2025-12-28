@@ -234,11 +234,11 @@ func isCorrectionLine(line string) bool {
 	trimmed := strings.TrimLeft(line, " ")
 
 	patterns := []string{
-		`^\*\*誤\*\*:`,  // **誤**:
-		`^誤:`,          // 誤:
-		`^\*\*正\*\*:`,  // **正**:
-		`^正:`,          // 正:
-		`^↓`,           // ↓
+		`^\*\*誤\*\*[:：]`,  // **誤**: or **誤**：
+		`^誤[:：]`,          // 誤: or 誤：
+		`^\*\*正\*\*[:：]`,  // **正**: or **正**：
+		`^正[:：]`,          // 正: or 正：
+		`^↓`,               // ↓
 	}
 
 	for _, pattern := range patterns {
