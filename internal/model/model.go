@@ -1,18 +1,22 @@
 package model
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // Book represents a book
 type Book struct {
-	ID             string
-	Title          string
-	Author         *string
-	PublisherURL   *string
-	ISBN           *string
-	Description    *string
-	CoverImagePath *string
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	ID              string
+	Title           string
+	Author          *string
+	PublisherURL    *string
+	ISBN            *string
+	Description     *string
+	CoverImagePath  *string
+	SlackWebhookURL *string
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
 }
 
 // Edition represents a specific edition/printing of a book
@@ -212,4 +216,90 @@ type PageSummary struct {
 	PostCount       int
 	ErratumCount    int
 	CreatedAt       time.Time
+}
+
+// PageWithErrata represents a page with all its errata for the errata list
+type PageWithErrata struct {
+	EditionID  string
+	PageNorm   string
+	PageLabel  string
+	PageSort   int
+	Errata     []ErratumSummary
+	References []ReferenceSummary
+	PostCount  int
+	CreatedAt  time.Time
+}
+
+// ErratumSummary represents a summary of an erratum for the errata list
+type ErratumSummary struct {
+	ID               string
+	Location         string
+	Correction       *string
+	Note             *string
+	IsFixed          bool
+	FixedFromEdition *Edition
+	CreatedAt        time.Time
+}
+
+// ReferenceSummary represents a summary of a reference for the errata list
+type ReferenceSummary struct {
+	ID        string
+	Body      string
+	CreatedAt time.Time
+}
+
+// Digest returns a short plain text digest of the reference body
+func (r *ReferenceSummary) Digest() string {
+	body := r.Body
+	// Remove markdown formatting and normalize whitespace
+	body = strings.ReplaceAll(body, "\n", " ")
+	body = strings.ReplaceAll(body, "  ", " ")
+	body = strings.TrimSpace(body)
+	// Truncate if too long (character-safe)
+	return truncateString(body, 80)
+}
+
+// Digest returns a short plain text digest of the erratum content (correction + note)
+func (e *ErratumSummary) Digest() string {
+	var parts []string
+
+	// Add correction if present
+	if e.Correction != nil && *e.Correction != "" {
+		correction := *e.Correction
+		// Remove markdown formatting and normalize whitespace
+		correction = strings.ReplaceAll(correction, "\n", " ")
+		correction = strings.ReplaceAll(correction, "  ", " ")
+		correction = strings.TrimSpace(correction)
+		// Truncate if too long (character-safe)
+		correction = truncateString(correction, 80)
+		parts = append(parts, correction)
+	}
+
+	// Add note if present
+	if e.Note != nil && *e.Note != "" {
+		note := *e.Note
+		// Remove markdown formatting and normalize whitespace
+		note = strings.ReplaceAll(note, "\n", " ")
+		note = strings.ReplaceAll(note, "  ", " ")
+		note = strings.TrimSpace(note)
+		// Truncate if too long (character-safe)
+		note = truncateString(note, 80)
+		parts = append(parts, note)
+	}
+
+	if len(parts) == 0 {
+		return ""
+	}
+
+	// Join with " / "
+	return strings.Join(parts, " / ")
+}
+
+// truncateString truncates a string to maxLen characters (not bytes) safely
+func truncateString(s string, maxLen int) string {
+	runes := []rune(s)
+	if len(runes) <= maxLen {
+		return s
+	}
+	return string(runes[:maxLen-3]) + "..."
 }

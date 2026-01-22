@@ -3,6 +3,7 @@ seigo
 app
 github-export
 migrate-page-sort
+migrate-erratum-multifield
 testdata
 *.exe
 *.dll

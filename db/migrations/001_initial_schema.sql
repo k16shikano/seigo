@@ -2,6 +2,12 @@
 CREATE TABLE IF NOT EXISTS books (
     id TEXT PRIMARY KEY,
     title TEXT NOT NULL,
+    author TEXT,
+    publisher_url TEXT,
+    isbn TEXT,
+    description TEXT,
+    cover_image_path TEXT,
+    slack_webhook_url TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );

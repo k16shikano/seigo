@@ -38,10 +38,11 @@ header nav a:hover {
     opacity: 0.8;
 }
 
-.header-logo {
-    height: 24px;
+img.header-logo {
+    height: 2em;
     width: auto;
     vertical-align: middle;
+    max-height: 3em;
 }
 
 .nav-separator {

@@ -1,13 +1,7 @@
 -- Migration 008: Add multi-field support for erratum items
--- This migration adds location, correction, and note fields to support
--- checkbox-based splitting of erratum items.
-
--- Add new columns for erratum multi-field structure
--- All fields are nullable for backward compatibility
-ALTER TABLE items ADD COLUMN location TEXT;
-ALTER TABLE items ADD COLUMN correction TEXT;
-ALTER TABLE items ADD COLUMN note TEXT;
-
--- Note: The body field is retained for reference items and backward compatibility
--- For erratum items created after migration, location/correction/note will be used
--- For reference items, body will continue to be used
+-- Note: Columns now included in migration 007 for new databases
+-- For existing databases, these columns were added via ALTER TABLE
+-- This migration is kept for compatibility
+CREATE TABLE IF NOT EXISTS _migration_008_marker (applied INTEGER);
+INSERT OR IGNORE INTO _migration_008_marker VALUES (1);
+SELECT 1;

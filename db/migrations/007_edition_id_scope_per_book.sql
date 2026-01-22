@@ -4,10 +4,8 @@
 -- Disable foreign key constraints during migration
 PRAGMA foreign_keys = OFF;
 
--- Note: book_id columns were already added manually in migration 006
--- So we skip Step 1 and proceed directly to populating the data
-
--- Step 2: Populate book_id for existing data (idempotent - safe to run multiple times)
+-- Note: book_id columns should have been added in migration 006
+-- Step 1: Populate book_id for existing data (idempotent - safe to run multiple times)
 UPDATE pages SET book_id = (
     SELECT book_id FROM editions WHERE editions.id = pages.edition_id
 );
@@ -74,6 +72,9 @@ CREATE TABLE items_new (
     page_norm TEXT NOT NULL,
     item_type TEXT NOT NULL CHECK(item_type IN ('erratum', 'reference')),
     body TEXT NOT NULL,
+    location TEXT,
+    correction TEXT,
+    note TEXT,
     is_fixed INTEGER NOT NULL DEFAULT 0,
     fixed_from_edition_id TEXT,
     created_by TEXT,
@@ -84,8 +85,8 @@ CREATE TABLE items_new (
     FOREIGN KEY (book_id, fixed_from_edition_id) REFERENCES editions(book_id, id)
 );
 
-INSERT INTO items_new (id, book_id, edition_id, page_norm, item_type, body, is_fixed, fixed_from_edition_id, created_by, updated_by, created_at, updated_at)
-SELECT id, book_id, edition_id, page_norm, item_type, body, is_fixed, fixed_from_edition_id, created_by, updated_by, created_at, updated_at
+INSERT INTO items_new (id, book_id, edition_id, page_norm, item_type, body, location, correction, note, is_fixed, fixed_from_edition_id, created_by, updated_by, created_at, updated_at)
+SELECT id, book_id, edition_id, page_norm, item_type, body, NULL, NULL, NULL, is_fixed, fixed_from_edition_id, created_by, updated_by, created_at, updated_at
 FROM items;
 
 DROP TABLE items;

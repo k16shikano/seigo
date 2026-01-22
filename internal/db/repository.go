@@ -14,13 +14,13 @@ import (
 func (db *DB) GetBook(id string) (*model.Book, error) {
 	var book model.Book
 	var createdAt, updatedAt string
-	var author, publisherURL, isbn, description, coverImagePath sql.NullString
+	var author, publisherURL, isbn, description, coverImagePath, slackWebhookURL sql.NullString
 
 	err := db.QueryRow(`
-		SELECT id, title, author, publisher_url, isbn, description, cover_image_path, created_at, updated_at
+		SELECT id, title, author, publisher_url, isbn, description, cover_image_path, slack_webhook_url, created_at, updated_at
 		FROM books
 		WHERE id = ?
-	`, id).Scan(&book.ID, &book.Title, &author, &publisherURL, &isbn, &description, &coverImagePath, &createdAt, &updatedAt)
+	`, id).Scan(&book.ID, &book.Title, &author, &publisherURL, &isbn, &description, &coverImagePath, &slackWebhookURL, &createdAt, &updatedAt)
 
 	if err != nil {
 		return nil, err
@@ -41,6 +41,9 @@ func (db *DB) GetBook(id string) (*model.Book, error) {
 	if coverImagePath.Valid {
 		book.CoverImagePath = &coverImagePath.String
 	}
+	if slackWebhookURL.Valid {
+		book.SlackWebhookURL = &slackWebhookURL.String
+	}
 
 	book.CreatedAt, _ = time.Parse(time.RFC3339, createdAt)
 	book.UpdatedAt, _ = time.Parse(time.RFC3339, updatedAt)
@@ -57,7 +60,7 @@ func (db *DB) GetAllBooks() ([]model.Book, error) {
 // sortBy options: "updated_desc" (default), "updated_asc", "title_asc", "title_desc", "created_desc", "created_asc"
 func (db *DB) GetBooksWithFilter(search string, sortBy string) ([]model.Book, error) {
 	query := `
-		SELECT id, title, author, publisher_url, isbn, description, cover_image_path, created_at, updated_at
+		SELECT id, title, author, publisher_url, isbn, description, cover_image_path, slack_webhook_url, created_at, updated_at
 		FROM books
 		WHERE 1=1
 	`
@@ -97,9 +100,9 @@ func (db *DB) GetBooksWithFilter(search string, sortBy string) ([]model.Book, er
 	for rows.Next() {
 		var book model.Book
 		var createdAt, updatedAt string
-		var author, publisherURL, isbn, description, coverImagePath sql.NullString
+		var author, publisherURL, isbn, description, coverImagePath, slackWebhookURL sql.NullString
 
-		if err := rows.Scan(&book.ID, &book.Title, &author, &publisherURL, &isbn, &description, &coverImagePath, &createdAt, &updatedAt); err != nil {
+		if err := rows.Scan(&book.ID, &book.Title, &author, &publisherURL, &isbn, &description, &coverImagePath, &slackWebhookURL, &createdAt, &updatedAt); err != nil {
 			return nil, err
 		}
 
@@ -117,6 +120,9 @@ func (db *DB) GetBooksWithFilter(search string, sortBy string) ([]model.Book, er
 		}
 		if coverImagePath.Valid {
 			book.CoverImagePath = &coverImagePath.String
+		}
+		if slackWebhookURL.Valid {
+			book.SlackWebhookURL = &slackWebhookURL.String
 		}
 
 		book.CreatedAt, _ = time.Parse(time.RFC3339, createdAt)
@@ -472,6 +478,53 @@ func (db *DB) UpdateItem(itemID, itemType, body string, location, correction, no
 	return err
 }
 
+// DeleteItem deletes an item and its associated data (reactions, posts, links)
+func (db *DB) DeleteItem(itemID string) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	// Delete reactions to this item
+	_, err = tx.Exec(`
+		DELETE FROM reactions
+		WHERE target_type = 'item' AND target_id = ?
+	`, itemID)
+	if err != nil {
+		return err
+	}
+
+	// Delete posts on this item
+	_, err = tx.Exec(`
+		DELETE FROM posts
+		WHERE item_id = ?
+	`, itemID)
+	if err != nil {
+		return err
+	}
+
+	// Delete links to this item
+	_, err = tx.Exec(`
+		DELETE FROM links
+		WHERE target_type = 'item' AND target_id = ?
+	`, itemID)
+	if err != nil {
+		return err
+	}
+
+	// Delete the item itself
+	_, err = tx.Exec(`
+		DELETE FROM items
+		WHERE id = ?
+	`, itemID)
+	if err != nil {
+		return err
+	}
+
+	return tx.Commit()
+}
+
 // GetPage retrieves a page
 func (db *DB) GetPage(bookID, editionID, pageNorm string) (*model.Page, error) {
 	var p model.Page
@@ -723,6 +776,79 @@ func (db *DB) GetErrataByEdition(bookID, editionID string) ([]model.PageItem, er
 	return items, rows.Err()
 }
 
+// GetReferencesByEdition retrieves all reference items for a specific edition
+func (db *DB) GetReferencesByEdition(bookID, editionID string) ([]model.PageItem, error) {
+	rows, err := db.Query(`
+		SELECT i.id, i.book_id, i.edition_id, i.page_norm, i.item_type, i.body,
+		       i.location, i.correction, i.note,
+		       i.is_fixed, i.fixed_from_edition_id, i.created_by, i.updated_by,
+		       i.created_at, i.updated_at,
+		       p.page_label, p.page_sort
+		FROM items i
+		LEFT JOIN pages p ON i.book_id = p.book_id AND i.edition_id = p.edition_id AND i.page_norm = p.page_norm
+		WHERE i.book_id = ? AND i.edition_id = ? AND i.item_type = 'reference'
+		ORDER BY COALESCE(p.page_sort, 999999), p.page_label ASC
+	`, bookID, editionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var items []model.PageItem
+	for rows.Next() {
+		var item model.Item
+		var createdAt, updatedAt string
+		var isFixed int
+		var fixedFromEditionID, createdBy, updatedBy, location, correction, note sql.NullString
+		var pageLabel sql.NullString
+		var pageSort sql.NullInt64
+
+		if err := rows.Scan(&item.ID, &item.BookID, &item.EditionID, &item.PageNorm, &item.ItemType, &item.Body,
+			&location, &correction, &note,
+			&isFixed, &fixedFromEditionID, &createdBy, &updatedBy, &createdAt, &updatedAt,
+			&pageLabel, &pageSort); err != nil {
+			return nil, err
+		}
+
+		item.IsFixed = isFixed == 1
+		if location.Valid {
+			item.Location = &location.String
+		}
+		if correction.Valid {
+			item.Correction = &correction.String
+		}
+		if note.Valid {
+			item.Note = &note.String
+		}
+		if fixedFromEditionID.Valid {
+			item.FixedFromEditionID = &fixedFromEditionID.String
+		}
+		if createdBy.Valid {
+			item.CreatedBy = &createdBy.String
+		}
+		if updatedBy.Valid {
+			item.UpdatedBy = &updatedBy.String
+		}
+
+		item.CreatedAt, _ = time.Parse(time.RFC3339, createdAt)
+		item.UpdatedAt, _ = time.Parse(time.RFC3339, updatedAt)
+
+		pageItem := model.PageItem{Item: item}
+
+		// Set PageLabel from pages table
+		if pageLabel.Valid {
+			pageItem.PageLabel = pageLabel.String
+		} else {
+			// Fallback to PageNorm if no page_label
+			pageItem.PageLabel = item.PageNorm
+		}
+
+		items = append(items, pageItem)
+	}
+
+	return items, rows.Err()
+}
+
 // CreatePost creates a new post/comment
 func (db *DB) CreatePost(editionID, pageNorm string, itemID *string, body, createdBy string) (string, error) {
 	id := ulid.Make().String()
@@ -951,14 +1077,14 @@ func (db *DB) UpdateBookCoverImage(bookID, coverImagePath string) error {
 }
 
 // UpdateBook updates book metadata
-func (db *DB) UpdateBook(bookID, title string, author, publisherURL, isbn, description *string) error {
+func (db *DB) UpdateBook(bookID, title string, author, publisherURL, isbn, description, slackWebhookURL *string) error {
 	now := time.Now().UTC().Format(time.RFC3339)
 
 	_, err := db.Exec(`
 		UPDATE books
-		SET title = ?, author = ?, publisher_url = ?, isbn = ?, description = ?, updated_at = ?
+		SET title = ?, author = ?, publisher_url = ?, isbn = ?, description = ?, slack_webhook_url = ?, updated_at = ?
 		WHERE id = ?
-	`, title, author, publisherURL, isbn, description, now, bookID)
+	`, title, author, publisherURL, isbn, description, slackWebhookURL, now, bookID)
 
 	return err
 }
