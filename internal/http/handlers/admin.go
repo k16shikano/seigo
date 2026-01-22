@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"seigo/internal/auth"
@@ -420,6 +421,153 @@ func (h *Handler) DeleteEdition(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.DB.DeleteEdition(bookID, editionID); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	http.Redirect(w, r, "/b/"+bookID+"/admin", http.StatusSeeOther)
+}
+
+// DeleteBookCover handles book cover image deletion
+func (h *Handler) DeleteBookCover(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	user := middleware.GetUserFromContext(r.Context())
+	if user == nil {
+		http.Redirect(w, r, "/auth/login", http.StatusSeeOther)
+		return
+	}
+
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	bookID := r.FormValue("book_id")
+	if bookID == "" {
+		http.Error(w, "Missing book_id", http.StatusBadRequest)
+		return
+	}
+
+	// Check if user is book admin or system admin
+	isBookAdmin, err := h.DB.IsBookAdmin(bookID, user.GitHubID)
+	if err != nil {
+		http.Error(w, "Error checking permissions", http.StatusInternalServerError)
+		return
+	}
+	if !isBookAdmin && !h.IsSystemAdminOrInDB(user.GitHubID) {
+		http.Error(w, "Forbidden: You are not an admin for this book", http.StatusForbidden)
+		return
+	}
+
+	// Get current cover path
+	book, err := h.DB.GetBook(bookID)
+	if err != nil {
+		http.Error(w, "Book not found", http.StatusNotFound)
+		return
+	}
+
+	// Delete file if exists
+	if book.CoverImagePath != nil && *book.CoverImagePath != "" {
+		// Remove leading slash and prepend /data
+		filepath := "/data" + *book.CoverImagePath
+		os.Remove(filepath) // Ignore error if file doesn't exist
+	}
+
+	// Update database to remove cover path
+	if err := h.DB.UpdateBookCoverImage(bookID, ""); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	http.Redirect(w, r, "/b/"+bookID+"/admin", http.StatusSeeOther)
+}
+
+// UploadBookCover handles book cover image upload
+func (h *Handler) UploadBookCover(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	user := middleware.GetUserFromContext(r.Context())
+	if user == nil {
+		http.Redirect(w, r, "/auth/login", http.StatusSeeOther)
+		return
+	}
+
+	// Parse multipart form (10 MB max)
+	if err := r.ParseMultipartForm(10 << 20); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	bookID := r.FormValue("book_id")
+	if bookID == "" {
+		http.Error(w, "Missing book_id", http.StatusBadRequest)
+		return
+	}
+
+	// Check if user is book admin or system admin
+	isBookAdmin, err := h.DB.IsBookAdmin(bookID, user.GitHubID)
+	if err != nil {
+		http.Error(w, "Error checking permissions", http.StatusInternalServerError)
+		return
+	}
+	if !isBookAdmin && !h.IsSystemAdminOrInDB(user.GitHubID) {
+		http.Error(w, "Forbidden: You are not an admin for this book", http.StatusForbidden)
+		return
+	}
+
+	// Get uploaded file
+	file, header, err := r.FormFile("cover_image")
+	if err != nil {
+		http.Error(w, "No file uploaded", http.StatusBadRequest)
+		return
+	}
+	defer file.Close()
+
+	// Validate file type
+	contentType := header.Header.Get("Content-Type")
+	if contentType != "image/jpeg" && contentType != "image/png" {
+		http.Error(w, "Only JPEG and PNG images are allowed", http.StatusBadRequest)
+		return
+	}
+
+	// Create covers directory if it doesn't exist
+	coversDir := "/data/covers"
+	if err := os.MkdirAll(coversDir, 0755); err != nil {
+		http.Error(w, "Failed to create covers directory", http.StatusInternalServerError)
+		return
+	}
+
+	// Generate filename with extension
+	ext := ".jpg"
+	if contentType == "image/png" {
+		ext = ".png"
+	}
+	filename := bookID + ext
+
+	// Save file
+	filepath := fmt.Sprintf("%s/%s", coversDir, filename)
+	dst, err := os.Create(filepath)
+	if err != nil {
+		http.Error(w, "Failed to save file", http.StatusInternalServerError)
+		return
+	}
+	defer dst.Close()
+
+	if _, err := io.Copy(dst, file); err != nil {
+		http.Error(w, "Failed to write file", http.StatusInternalServerError)
+		return
+	}
+
+	// Update database
+	relativePath := "/covers/" + filename
+	if err := h.DB.UpdateBookCoverImage(bookID, relativePath); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}

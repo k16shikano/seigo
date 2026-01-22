@@ -101,6 +101,7 @@ func main() {
 
 	// Static files
 	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("./static"))))
+	mux.Handle("/covers/", http.StripPrefix("/covers/", http.FileServer(http.Dir("/data/covers"))))
 
 	// Authentication routes
 	mux.HandleFunc("/auth/login", h.Login)
@@ -115,6 +116,8 @@ func main() {
 	mux.Handle("/admin/books", authMiddleware.RequireAuth(csrfMiddleware.RequireCSRF(http.HandlerFunc(h.CreateBookHandler))))
 	mux.Handle("/admin/books/update", authMiddleware.RequireAuth(csrfMiddleware.RequireCSRF(http.HandlerFunc(h.UpdateBook))))
 	mux.Handle("/admin/books/delete", authMiddleware.RequireAuth(csrfMiddleware.RequireCSRF(http.HandlerFunc(h.DeleteBook))))
+	mux.Handle("/admin/books/upload-cover", authMiddleware.RequireAuth(csrfMiddleware.RequireCSRF(http.HandlerFunc(h.UploadBookCover))))
+	mux.Handle("/admin/books/delete-cover", authMiddleware.RequireAuth(csrfMiddleware.RequireCSRF(http.HandlerFunc(h.DeleteBookCover))))
 	mux.Handle("/admin/editions/delete", authMiddleware.RequireAuth(csrfMiddleware.RequireCSRF(http.HandlerFunc(h.DeleteEdition))))
 	mux.Handle("/admin/pages/delete", authMiddleware.RequireAuth(csrfMiddleware.RequireCSRF(http.HandlerFunc(h.DeletePage))))
 	mux.Handle("/admin/book-admins/add", authMiddleware.RequireAuth(csrfMiddleware.RequireCSRF(http.HandlerFunc(h.AddBookAdmin))))

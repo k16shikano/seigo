@@ -85,6 +85,35 @@
             </form>
         </section>
 
+        <section class="cover-section">
+            <h2>書影（表紙画像）</h2>
+            {{if .Book.CoverImagePath}}
+            <div class="current-cover">
+                <img src="{{.Book.CoverImagePath}}" alt="{{.Book.Title}}" style="max-width: 200px; max-height: 300px; border: 1px solid #ddd;">
+                <div style="margin-top: 0.5rem;">
+                    <form action="/admin/books/delete-cover" method="POST" style="display: inline;" onsubmit="return confirm('本当に書影を削除しますか？');">
+                        <input type="hidden" name="csrf_token" value="{{csrf_token $.Request}}">
+                        <input type="hidden" name="book_id" value="{{.Book.ID}}">
+                        <button type="submit" class="btn-danger-small">削除</button>
+                    </form>
+                </div>
+            </div>
+            {{else}}
+            <p>まだ書影が登録されていません。</p>
+            {{end}}
+
+            <h3>書影をアップロード</h3>
+            <form action="/admin/books/upload-cover" method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{csrf_token $.Request}}">
+                <input type="hidden" name="book_id" value="{{.Book.ID}}">
+                <div>
+                    <label for="cover_image">画像ファイル (JPEG/PNG, 最大10MB):</label>
+                    <input type="file" id="cover_image" name="cover_image" accept="image/jpeg,image/png" required>
+                </div>
+                <button type="submit">アップロード</button>
+            </form>
+        </section>
+
         <section class="admins-section">
             <h2>管理者</h2>
             {{if .Admins}}
