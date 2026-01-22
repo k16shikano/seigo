@@ -154,6 +154,14 @@
             background-color: #f8f9fa;
         }
 
+        .clickable-row {
+            cursor: pointer;
+        }
+
+        .clickable-row:hover {
+            background-color: #e9ecef !important;
+        }
+
         .errata-preview {
             max-height: 150px;
             overflow: hidden;
@@ -162,6 +170,30 @@
 
         .errata-preview p {
             margin: 0.5rem 0;
+        }
+
+        .errata-digest {
+            max-height: 100px;
+            overflow: hidden;
+            line-height: 1.5;
+            color: #555;
+            font-size: 0.9em;
+        }
+
+        .errata-digest p {
+            margin: 0.3rem 0;
+        }
+
+        .badge-fixed {
+            display: inline-block;
+            margin-left: 0.5rem;
+            padding: 0.2rem 0.5rem;
+            background-color: #27ae60;
+            color: white;
+            font-size: 0.75rem;
+            font-weight: bold;
+            border-radius: 3px;
+            white-space: nowrap;
         }
 
         .errata-preview code {
@@ -326,35 +358,96 @@
         </div>
 
         <section class="errata-section">
-            {{if .Summaries}}
+            {{if .PagesWithErrata}}
+            {{if eq .FilterType "post"}}
+            <!-- 報告・コメントのみの表示 -->
             <table class="errata-table">
                 <thead>
                     <tr>
                         <th>ページ</th>
-                        <th>内容</th>
+                        <th>報告・コメント</th>
                         <th>登録日時</th>
                     </tr>
                 </thead>
                 <tbody>
-                    {{range .Summaries}}
-                    <tr>
-                        <td>
-                            <a href="/b/{{$.Book.ID}}/e/{{.EditionID}}/p/{{.PageLabel}}">p.{{.PageLabel}}</a>
-                        </td>
-                        <td>
-                            {{if .HasErratum}}
-                            <div class="errata-preview">{{markdown .ErratumLocation}}</div>
-                            {{else}}
-                            <div style="color: #7f8c8d; font-style: italic;">
-                                📝 報告・コメント {{.PostCount}}件
-                            </div>
-                            {{end}}
-                        </td>
-                        <td><small>{{.CreatedAt.Format "2006-01-02"}}</small></td>
+                    {{range $pageData := .PagesWithErrata}}
+                    <tr class="clickable-row" data-href="/b/{{$.Book.ID}}/e/{{$pageData.EditionID}}/p/{{$pageData.PageLabel}}">
+                        <td>p.{{$pageData.PageLabel}}</td>
+                        <td><small style="color: #7f8c8d;">📝 {{$pageData.PostCount}}件</small></td>
+                        <td><small>{{$pageData.CreatedAt.Format "2006-01-02"}}</small></td>
                     </tr>
                     {{end}}
                 </tbody>
             </table>
+            {{else}}
+            <!-- 正誤情報の表示 -->
+            <table class="errata-table">
+                <thead>
+                    <tr>
+                        <th>ページ</th>
+                        <th>位置</th>
+                        <th>内容</th>
+                        <th>状態</th>
+                        <th>登録日時</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range $pageIndex, $pageData := .PagesWithErrata}}
+                    {{$totalRows := add (len $pageData.Errata) (len $pageData.References)}}
+                    {{range $errIndex, $erratum := $pageData.Errata}}
+                    <tr class="clickable-row" data-href="/b/{{$.Book.ID}}/e/{{$pageData.EditionID}}/p/{{$pageData.PageLabel}}">
+                        {{if eq $errIndex 0}}
+                        <td rowspan="{{$totalRows}}">p.{{$pageData.PageLabel}}</td>
+                        {{end}}
+                        <td>
+                            <div class="errata-preview">{{$erratum.Location}}</div>
+                        </td>
+                        <td>
+                            {{if $erratum.Digest}}
+                            <div class="errata-digest">{{$erratum.Digest}}</div>
+                            {{else}}
+                            <small style="color: #999;">―</small>
+                            {{end}}
+                        </td>
+                        <td>
+                            {{if $erratum.IsFixed}}
+                            <span class="badge-fixed">電子版に取り込み済み</span>
+                            {{else}}
+                            <small style="color: #999;">―</small>
+                            {{end}}
+                        </td>
+                        {{if eq $errIndex 0}}
+                        <td rowspan="{{$totalRows}}"><small>{{$pageData.CreatedAt.Format "2006-01-02"}}</small></td>
+                        {{end}}
+                    </tr>
+                    {{end}}
+                    {{range $refIndex, $reference := $pageData.References}}
+                    <tr class="clickable-row" data-href="/b/{{$.Book.ID}}/e/{{$pageData.EditionID}}/p/{{$pageData.PageLabel}}">
+                        {{if and (eq $refIndex 0) (eq (len $pageData.Errata) 0)}}
+                        <td rowspan="{{$totalRows}}">p.{{$pageData.PageLabel}}</td>
+                        {{end}}
+                        <td>
+                            <small style="color: #999;">―</small>
+                        </td>
+                        <td>
+                            {{if $reference.Digest}}
+                            <div class="errata-digest">{{$reference.Digest}}</div>
+                            {{else}}
+                            <small style="color: #999;">―</small>
+                            {{end}}
+                        </td>
+                        <td>
+                            <small style="color: #999;">―</small>
+                        </td>
+                        {{if and (eq $refIndex 0) (eq (len $pageData.Errata) 0)}}
+                        <td rowspan="{{$totalRows}}"><small>{{$pageData.CreatedAt.Format "2006-01-02"}}</small></td>
+                        {{end}}
+                    </tr>
+                    {{end}}
+                    {{end}}
+                </tbody>
+            </table>
+            {{end}}
             {{else}}
             <p class="no-errata">該当する項目がありません</p>
             {{end}}
@@ -527,6 +620,16 @@
     // Initialize syntax highlighting
     document.addEventListener('DOMContentLoaded', function() {
         hljs.highlightAll();
+    });
+
+    // Make table rows clickable
+    document.addEventListener('DOMContentLoaded', function() {
+        const clickableRows = document.querySelectorAll('.clickable-row');
+        clickableRows.forEach(function(row) {
+            row.addEventListener('click', function() {
+                window.location.href = this.dataset.href;
+            });
+        });
     });
     </script>
 </body>

@@ -41,6 +41,9 @@ func (m *AuthMiddleware) WithUser(next http.Handler) http.Handler {
 		session, err := m.SessionManager.GetSession(r)
 		if err == nil && session != nil {
 			r = r.WithContext(SetUserInContext(r.Context(), session))
+
+			// Refresh session to update LastActivityAt
+			m.SessionManager.RefreshSession(w, session)
 		}
 		next.ServeHTTP(w, r)
 	})

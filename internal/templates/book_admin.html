@@ -53,6 +53,7 @@
         <section class="book-info-section">
             <h2>書籍情報</h2>
             <form action="/admin/books/update" method="POST">
+                <input type="hidden" name="csrf_token" value="{{csrf_token .Request}}">
                 <input type="hidden" name="book_id" value="{{.Book.ID}}">
                 <div>
                     <label for="title">書籍タイトル:</label>
@@ -75,34 +76,12 @@
                     <label for="description">説明 (任意):</label>
                     <textarea id="description" name="description" rows="3" placeholder="書籍の簡単な説明を入力してください">{{if .Book.Description}}{{.Book.Description}}{{end}}</textarea>
                 </div>
-                <button type="submit">更新</button>
-            </form>
-        </section>
-
-        <section class="cover-section">
-            <h2>書影（表紙画像）</h2>
-            {{if .Book.CoverImagePath}}
-            <div class="current-cover">
-                <img src="{{.Book.CoverImagePath}}" alt="{{.Book.Title}}" style="max-width: 200px; max-height: 300px; border: 1px solid #ddd;">
-                <div style="margin-top: 0.5rem;">
-                    <form action="/admin/books/delete-cover" method="POST" style="display: inline;" onsubmit="return confirm('本当に書影を削除しますか？');">
-                        <input type="hidden" name="book_id" value="{{.Book.ID}}">
-                        <button type="submit" class="btn-danger-small">削除</button>
-                    </form>
-                </div>
-            </div>
-            {{else}}
-            <p>まだ書影が登録されていません。</p>
-            {{end}}
-
-            <h3>書影をアップロード</h3>
-            <form action="/admin/books/upload-cover" method="POST" enctype="multipart/form-data">
-                <input type="hidden" name="book_id" value="{{.Book.ID}}">
                 <div>
-                    <label for="cover_image">画像ファイル (JPEG/PNG, 最大10MB):</label>
-                    <input type="file" id="cover_image" name="cover_image" accept="image/jpeg,image/png" required>
+                    <label for="slack_webhook_url">Slack Webhook URL (任意):</label>
+                    <input type="url" id="slack_webhook_url" name="slack_webhook_url" value="{{if .Book.SlackWebhookURL}}{{.Book.SlackWebhookURL}}{{end}}" placeholder="例: https://hooks.slack.com/services/...">
+                    <small>設定すると、新しい正誤・参考情報・コメントが投稿されたときにSlackに通知されます</small>
                 </div>
-                <button type="submit">アップロード</button>
+                <button type="submit">更新</button>
             </form>
         </section>
 
@@ -115,6 +94,7 @@
                     {{.GitHubUsername}}
                     {{if .GitHubName}} ({{.GitHubName}}){{end}}
                     <form action="/admin/book-admins/remove" method="POST" style="display: inline;" onsubmit="return confirm('本当にこの管理者を削除しますか？');">
+                        <input type="hidden" name="csrf_token" value="{{csrf_token $.Request}}">
                         <input type="hidden" name="book_id" value="{{$.Book.ID}}">
                         <input type="hidden" name="github_id" value="{{.GitHubID}}">
                         <button type="submit" class="btn-danger-small">削除</button>
@@ -128,6 +108,7 @@
 
             <h3>管理者を追加</h3>
             <form action="/admin/book-admins/add" method="POST">
+                <input type="hidden" name="csrf_token" value="{{csrf_token .Request}}">
                 <input type="hidden" name="book_id" value="{{.Book.ID}}">
                 <div>
                     <label for="github_username">GitHub ユーザー名:</label>
@@ -162,6 +143,7 @@
                         <td>{{if .PageCountHint}}{{.PageCountHint}}{{else}}-{{end}}</td>
                         <td>
                             <form action="/admin/editions/delete" method="POST" style="display: inline;" onsubmit="return confirm('本当に「{{.Label}}」を削除しますか？\n\nこの操作は取り消せません。\nページ、正誤情報、コメントなど、すべての関連データが削除されます。');">
+                                <input type="hidden" name="csrf_token" value="{{csrf_token $.Request}}">
                                 <input type="hidden" name="edition_id" value="{{.ID}}">
                                 <input type="hidden" name="book_id" value="{{$.Book.ID}}">
                                 <button type="submit" class="btn-danger-small">削除</button>
@@ -175,6 +157,7 @@
 
             <h3>新しい版/刷を登録</h3>
             <form action="/editions" method="POST">
+                <input type="hidden" name="csrf_token" value="{{csrf_token .Request}}">
                 <input type="hidden" name="book_id" value="{{.Book.ID}}">
                 <div>
                     <label for="id">版ID:</label>
@@ -219,6 +202,7 @@
                         <td>{{.PageLabel}}</td>
                         <td>
                             <form action="/admin/pages/delete" method="POST" style="display: inline;" onsubmit="return confirm('本当にページ「{{.PageLabel}}」を削除しますか？\n\nこの操作は取り消せません。\nこのページの正誤情報とコメントもすべて削除されます。');">
+                                <input type="hidden" name="csrf_token" value="{{csrf_token $.Request}}">
                                 <input type="hidden" name="edition_id" value="{{.EditionID}}">
                                 <input type="hidden" name="page_norm" value="{{.PageNorm}}">
                                 <input type="hidden" name="book_id" value="{{$.Book.ID}}">

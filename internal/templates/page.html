@@ -346,7 +346,22 @@
     <h3>📝 このページの正誤</h3>
     {{range .Errata}}
     <div class="erratum-body">
-        {{markdown .CombinedBody}}
+        <div class="task-list">
+            <div class="task-list-item">
+                <input type="checkbox" disabled {{if .IsFixed}}checked{{end}}>
+                <span class="task-list-text">{{if .Location}}{{.Location}}{{end}}{{if .IsFixed}} <span class="badge-fixed">電子版に取り込み済み</span>{{end}}</span>
+            </div>
+            {{if or .Correction .Note}}
+            <div class="task-continuation-block">
+                {{if .Correction}}
+                <div class="task-continuation-line">{{markdown .Correction}}</div>
+                {{end}}
+                {{if .Note}}
+                <div class="task-continuation-line">{{markdown .Note}}</div>
+                {{end}}
+            </div>
+            {{end}}
+        </div>
     </div>
     <div class="erratum-meta">
         {{if .Creator}}
@@ -407,6 +422,7 @@
                     {{$userReaction := index $.UserReactions $postID}}
 
                     <form action="/reactions/{{if $userReaction}}remove{{else}}add{{end}}" method="POST" style="display: inline;">
+                        <input type="hidden" name="csrf_token" value="{{csrf_token .Request}}">
                         <input type="hidden" name="item_id" value="{{$postID}}">
                         {{if not $userReaction}}
                         <input type="hidden" name="reaction_type" value="plus_one">
@@ -418,6 +434,7 @@
                     </form>
 
                     <form action="/reactions/{{if eq $userReaction "minus_one"}}remove{{else}}add{{end}}" method="POST" style="display: inline;">
+                        <input type="hidden" name="csrf_token" value="{{csrf_token .Request}}">
                         <input type="hidden" name="item_id" value="{{$postID}}">
                         {{if ne $userReaction "minus_one"}}
                         <input type="hidden" name="reaction_type" value="minus_one">
@@ -433,6 +450,7 @@
                     <span style="font-size: 0.7em; color: #999; margin-right: 0.25rem;">(管理者用)</span>
 
                     <form action="/reactions/{{if eq $userReaction "under_review"}}remove{{else}}add{{end}}" method="POST" style="display: inline;">
+                        <input type="hidden" name="csrf_token" value="{{csrf_token .Request}}">
                         <input type="hidden" name="item_id" value="{{$postID}}">
                         {{if ne $userReaction "under_review"}}
                         <input type="hidden" name="reaction_type" value="under_review">
@@ -444,6 +462,7 @@
                     </form>
 
                     <form action="/reactions/{{if eq $userReaction "not_an_erratum"}}remove{{else}}add{{end}}" method="POST" style="display: inline;">
+                        <input type="hidden" name="csrf_token" value="{{csrf_token .Request}}">
                         <input type="hidden" name="item_id" value="{{$postID}}">
                         {{if ne $userReaction "not_an_erratum"}}
                         <input type="hidden" name="reaction_type" value="not_an_erratum">
@@ -486,6 +505,7 @@
     <p class="section-desc">このページについての誤りや疑問点を報告できます。Markdown（GFM）で書式を整えることができます。</p>
     {{if .User}}
     <form action="/posts" method="POST">
+        <input type="hidden" name="csrf_token" value="{{csrf_token .Request}}">
         <input type="hidden" name="edition_id" value="{{.Edition.ID}}">
         <input type="hidden" name="page_label" value="{{.Page.PageLabel}}">
 
@@ -503,20 +523,6 @@
     {{end}}
 </section>
 
-{{if .IsBookAdmin}}
-<section class="admin-only">
-    <h3>🗑️ ページ管理 (管理者専用)</h3>
-    <p class="section-desc" style="color: #c82333; font-weight: bold;">
-        ⚠️ このページを削除すると、このページのすべての正誤情報とコメントが削除されます。この操作は取り消せません。
-    </p>
-    <form action="/admin/pages/delete" method="POST" style="display: inline;" onsubmit="return confirm('本当にこのページ（{{.Page.PageLabel}}）を削除しますか？\n\nこの操作は取り消せません。\nこのページのすべての正誤情報とコメントが削除されます。');">
-        <input type="hidden" name="edition_id" value="{{.Edition.ID}}">
-        <input type="hidden" name="page_norm" value="{{.Page.PageNorm}}">
-        <input type="hidden" name="book_id" value="{{.Book.ID}}">
-        <button type="submit" style="background-color: #dc3545; color: white; border: none; padding: 0.5rem 1rem; border-radius: 4px; cursor: pointer; font-size: 0.9rem;">このページを削除</button>
-    </form>
-</section>
-
 <!-- 既存アイテムの編集フォーム (管理者専用) -->
 {{if or .Errata .References}}
 <section class="edit-erratum admin-only">
@@ -526,14 +532,15 @@
     <details style="margin-bottom: 1rem; border: 1px solid #ddd; padding: 1rem; border-radius: 4px;">
         <summary style="cursor: pointer; font-weight: bold;">正誤を編集</summary>
         <form action="/items/update" method="POST" style="margin-top: 1rem;">
+            <input type="hidden" name="csrf_token" value="{{csrf_token $.Request}}">
             <input type="hidden" name="item_id" value="{{$item.ID}}">
             <input type="hidden" name="edition_id" value="{{$.Edition.ID}}">
             <input type="hidden" name="page_label" value="{{$.Page.PageLabel}}">
             <input type="hidden" name="item_type" value="erratum">
 
             <div>
-                <label for="location_edit_{{$index}}">場所・問題箇所 (必須):</label>
-                <textarea id="location_edit_{{$index}}" name="location" rows="2" required>{{if $item.Location}}{{$item.Location}}{{end}}</textarea>
+                <label for="location_edit_{{$index}}">場所・問題箇所 (空にすると削除されます):</label>
+                <textarea id="location_edit_{{$index}}" name="location" rows="2">{{if $item.Location}}{{$item.Location}}{{end}}</textarea>
             </div>
 
             <div>
@@ -546,26 +553,12 @@
                 <textarea id="note_edit_{{$index}}" name="note" rows="3">{{if $item.Note}}{{$item.Note}}{{end}}</textarea>
             </div>
 
-            <h4>修正状況</h4>
+            <h4>電子版への取り込み状況</h4>
             <div>
                 <label>
-                    <input type="radio" name="is_fixed" value="false" {{if not $item.IsFixed}}checked{{end}}>
-                    未修整
+                    <input type="checkbox" name="is_fixed" value="true" {{if $item.IsFixed}}checked{{end}}>
+                    電子版に取り込み済み
                 </label>
-                <label>
-                    <input type="radio" name="is_fixed" value="true" {{if $item.IsFixed}}checked{{end}}>
-                    修正済み
-                </label>
-            </div>
-
-            <div {{if not $item.IsFixed}}style="display: none;"{{end}}>
-                <label for="fixed_from_edition_id_edit_{{$index}}">どの版/刷から修正済みか:</label>
-                <select id="fixed_from_edition_id_edit_{{$index}}" name="fixed_from_edition_id">
-                    <option value="">選択してください</option>
-                    {{range $.Editions}}
-                    <option value="{{.ID}}" {{if and $item.FixedFromEdition (eq $item.FixedFromEdition.ID .ID)}}selected{{end}}>{{.Label}}</option>
-                    {{end}}
-                </select>
             </div>
 
             <button type="submit">更新</button>
@@ -577,6 +570,7 @@
     <details style="margin-bottom: 1rem; border: 1px solid #ddd; padding: 1rem; border-radius: 4px;">
         <summary style="cursor: pointer; font-weight: bold;">参考情報を編集</summary>
         <form action="/items/update" method="POST" style="margin-top: 1rem;">
+            <input type="hidden" name="csrf_token" value="{{csrf_token $.Request}}">
             <input type="hidden" name="item_id" value="{{$item.ID}}">
             <input type="hidden" name="edition_id" value="{{$.Edition.ID}}">
             <input type="hidden" name="page_label" value="{{$.Page.PageLabel}}">
@@ -595,10 +589,12 @@
 {{end}}
 
 <!-- 新規作成フォーム (管理者専用) -->
+{{if .IsBookAdmin}}
 <section class="create-erratum admin-only">
     <h3>✍️ 正誤情報を作成 (管理者専用)</h3>
     <p class="section-desc">報告をまとめて、正誤情報として清書できます。Markdown（GFM）で書式を整えることができます。</p>
     <form action="/items" method="POST">
+        <input type="hidden" name="csrf_token" value="{{csrf_token .Request}}">
         <input type="hidden" name="edition_id" value="{{.Edition.ID}}">
         <input type="hidden" name="page_label" value="{{.Page.PageLabel}}">
 
@@ -633,26 +629,12 @@
                 <textarea id="note_create" name="note" rows="3" placeholder="例: （参考: ...）"></textarea>
             </div>
 
-            <h4>修正状況</h4>
+            <h4>電子版への取り込み状況</h4>
             <div>
                 <label>
-                    <input type="radio" name="is_fixed" value="false" checked onchange="toggleFixedFromCreate()">
-                    未修整
+                    <input type="checkbox" id="is_fixed_create" name="is_fixed" value="true">
+                    電子版に取り込み済み
                 </label>
-                <label>
-                    <input type="radio" name="is_fixed" value="true" onchange="toggleFixedFromCreate()">
-                    修正済み
-                </label>
-            </div>
-
-            <div id="fixed_from_field_create" style="display: none;">
-                <label for="fixed_from_edition_id_create">どの版/刷から修正済みか:</label>
-                <select id="fixed_from_edition_id_create" name="fixed_from_edition_id">
-                    <option value="">選択してください</option>
-                    {{range .Editions}}
-                    <option value="{{.ID}}">{{.Label}}</option>
-                    {{end}}
-                </select>
             </div>
         </div>
 
@@ -685,14 +667,6 @@ function toggleItemTypeFieldsEdit() {
     }
 }
 
-function toggleFixedFromEdit() {
-    const isFixed = document.querySelector('input[name="is_fixed"]:checked').value === 'true';
-    const fixedFromField = document.getElementById('fixed_from_field_edit');
-    if (fixedFromField) {
-        fixedFromField.style.display = isFixed ? 'block' : 'none';
-    }
-}
-
 // Create form functions
 function toggleItemTypeFieldsCreate() {
     const isErratum = document.getElementById('type_erratum_create').checked;
@@ -708,14 +682,6 @@ function toggleItemTypeFieldsCreate() {
     }
 }
 
-function toggleFixedFromCreate() {
-    const isFixed = document.querySelector('input[name="is_fixed"]:checked').value === 'true';
-    const fixedFromField = document.getElementById('fixed_from_field_create');
-    if (fixedFromField) {
-        fixedFromField.style.display = isFixed ? 'block' : 'none';
-    }
-}
-
 // Initialize on load
 if (document.getElementById('type_erratum_edit')) {
     toggleItemTypeFieldsEdit();
@@ -724,6 +690,23 @@ if (document.getElementById('type_erratum_create')) {
     toggleItemTypeFieldsCreate();
 }
 </script>
+
+{{if .IsBookAdmin}}
+<section class="admin-only">
+    <h3>🗑️ ページ管理 (管理者専用)</h3>
+    <p class="section-desc" style="color: #c82333; font-weight: bold;">
+        ⚠️ このページを削除すると、このページのすべての正誤情報とコメントが削除されます。この操作は取り消せません。
+    </p>
+    <form action="/admin/pages/delete" method="POST" style="display: inline;" onsubmit="return confirm('本当にこのページ（{{.Page.PageLabel}}）を削除しますか？\n\nこの操作は取り消せません。\nこのページのすべての正誤情報とコメントが削除されます。');">
+        <input type="hidden" name="csrf_token" value="{{csrf_token .Request}}">
+        <input type="hidden" name="edition_id" value="{{.Edition.ID}}">
+        <input type="hidden" name="page_norm" value="{{.Page.PageNorm}}">
+        <input type="hidden" name="book_id" value="{{.Book.ID}}">
+        <button type="submit" style="background-color: #dc3545; color: white; border: none; padding: 0.5rem 1rem; border-radius: 4px; cursor: pointer; font-size: 0.9rem;">このページを削除</button>
+    </form>
+</section>
+{{end}}
+
     </main>
     <footer>
         <p>&copy; 2025 書籍正誤管理システム</p>

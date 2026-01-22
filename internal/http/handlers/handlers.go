@@ -2,13 +2,17 @@ package handlers
 
 import (
 	"database/sql"
+	"fmt"
 	"html/template"
+	"log"
 	"net/http"
 	"seigo/internal/auth"
 	"seigo/internal/db"
 	"seigo/internal/http/middleware"
 	"seigo/internal/model"
+	"seigo/internal/notification"
 	"seigo/internal/page"
+	"seigo/internal/validation"
 	"strconv"
 	"strings"
 )
@@ -18,6 +22,7 @@ type Handler struct {
 	Templates      *template.Template
 	GitHubConfig   *auth.GitHubConfig
 	SessionManager *auth.SessionManager
+	BaseURL        string
 }
 
 // Home shows the list of all books
@@ -39,10 +44,11 @@ func (h *Handler) Home(w http.ResponseWriter, r *http.Request) {
 	user := middleware.GetUserFromContext(r.Context())
 
 	data := map[string]interface{}{
-		"Books":  books,
-		"User":   user,
-		"Search": search,
-		"Sort":   sortBy,
+		"Books":   books,
+		"User":    user,
+		"Search":  search,
+		"Sort":    sortBy,
+		"Request": r,
 	}
 
 	if err := h.Templates.ExecuteTemplate(w, "home.html", data); err != nil {
@@ -115,6 +121,7 @@ func (h *Handler) BookDetail(w http.ResponseWriter, r *http.Request) {
 		"User":         user,
 		"IsBookAdmin":  isBookAdmin,
 		"RecentErrata": recentErrata,
+		"Request":      r,
 	}
 
 	if err := h.Templates.ExecuteTemplate(w, "book.html", data); err != nil {
@@ -256,6 +263,7 @@ func (h *Handler) PageDetail(w http.ResponseWriter, r *http.Request) {
 		"User":          user,
 		"IsBookAdmin":   isBookAdmin,
 		"UserReactions": userReactions,
+		"Request":       r,
 	}
 
 	if err := h.Templates.ExecuteTemplate(w, "page.html", data); err != nil {
@@ -296,20 +304,7 @@ func (h *Handler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Validate based on item type
-	if itemType == "erratum" {
-		if location == "" {
-			http.Error(w, "Location is required for erratum items", http.StatusBadRequest)
-			return
-		}
-	} else if itemType == "reference" {
-		if body == "" {
-			http.Error(w, "Body is required for reference items", http.StatusBadRequest)
-			return
-		}
-	}
-
-	// Get the item to access book_id
+	// Get the item to access book_id (need this for redirect URL)
 	item, err := h.DB.GetItem(itemID)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -332,6 +327,54 @@ func (h *Handler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 	if !isBookAdmin && !h.IsSystemAdminOrInDB(user.GitHubID) {
 		http.Error(w, "Forbidden: You are not an admin for this book", http.StatusForbidden)
 		return
+	}
+
+	// If this is an erratum and location is empty, delete the item
+	if itemType == "erratum" && location == "" {
+		err = h.DB.DeleteItem(itemID)
+		if err != nil {
+			http.Error(w, "Error deleting item: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+		// Redirect back to the page
+		http.Redirect(w, r, "/b/"+edition.BookID+"/e/"+editionID+"/p/"+pageLabel, http.StatusSeeOther)
+		return
+	}
+
+	// Validate based on item type
+	if itemType == "erratum" {
+		if location == "" {
+			http.Error(w, "Location is required for erratum items", http.StatusBadRequest)
+			return
+		}
+		if location != "" {
+			if err := validation.ValidateText(location, "location", validation.MaxErrataLocation); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+		}
+		if correction != "" {
+			if err := validation.ValidateText(correction, "correction", validation.MaxErrataCorrection); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+		}
+		if note != "" {
+			if err := validation.ValidateText(note, "note", validation.MaxErrataNote); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+		}
+	} else if itemType == "reference" {
+		if body == "" {
+			http.Error(w, "Body is required for reference items", http.StatusBadRequest)
+			return
+		}
+		if err := validation.ValidateText(body, "body", validation.MaxItemBody); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		body = validation.SanitizeMarkdown(body)
 	}
 
 	var isFixed bool
@@ -411,11 +454,34 @@ func (h *Handler) CreateItem(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Location is required for erratum items", http.StatusBadRequest)
 			return
 		}
+		if location != "" {
+			if err := validation.ValidateText(location, "location", validation.MaxErrataLocation); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+		}
+		if correction != "" {
+			if err := validation.ValidateText(correction, "correction", validation.MaxErrataCorrection); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+		}
+		if note != "" {
+			if err := validation.ValidateText(note, "note", validation.MaxErrataNote); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+		}
 	} else if itemType == "reference" {
 		if body == "" {
 			http.Error(w, "Body is required for reference items", http.StatusBadRequest)
 			return
 		}
+		if err := validation.ValidateText(body, "body", validation.MaxItemBody); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		body = validation.SanitizeMarkdown(body)
 	}
 
 	// Get book_id from edition
@@ -499,6 +565,38 @@ func (h *Handler) CreateItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Send Slack notification asynchronously
+	go func() {
+		book, err := h.DB.GetBook(edition.BookID)
+		if err != nil || book.SlackWebhookURL == nil {
+			return // No webhook configured or error fetching book
+		}
+
+		// Prepare content preview
+		content := ""
+		if itemType == "erratum" {
+			if locationPtr != nil {
+				content = *locationPtr
+			}
+		} else {
+			content = body
+		}
+
+		event := notification.NotificationEvent{
+			Type:         itemType,
+			BookTitle:    book.Title,
+			PageLabel:    pageLabel,
+			EditionLabel: edition.Label,
+			Author:       user.GitHubUsername,
+			Content:      content,
+			URL:          fmt.Sprintf("%s/b/%s/e/%s/p/%s", h.BaseURL, edition.BookID, editionID, pageLabel),
+		}
+
+		if err := notification.SendSlackNotification(*book.SlackWebhookURL, event); err != nil {
+			log.Printf("Failed to send Slack notification: %v", err)
+		}
+	}()
+
 	// Redirect back to the page
 	http.Redirect(w, r, "/b/"+edition.BookID+"/e/"+editionID+"/p/"+pageLabel, http.StatusSeeOther)
 }
@@ -518,8 +616,27 @@ func (h *Handler) CreateBook(w http.ResponseWriter, r *http.Request) {
 	id := r.FormValue("id")
 	title := r.FormValue("title")
 
-	if id == "" || title == "" {
-		http.Error(w, "Missing required fields", http.StatusBadRequest)
+	// Validate book ID
+	if err := validation.ValidateBookID(id); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	// Validate title
+	if err := validation.ValidateText(title, "title", validation.MaxBookTitle); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	// Validate book ID
+	if err := validation.ValidateBookID(id); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	// Validate title
+	if err := validation.ValidateText(title, "title", validation.MaxBookTitle); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
@@ -551,22 +668,51 @@ func (h *Handler) UpdateBook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Validate title
+	if err := validation.ValidateText(title, "title", validation.MaxBookTitle); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
 	// Parse optional fields
-	var author, publisherURL, isbn, description *string
+	var author, publisherURL, isbn, description, slackWebhookURL *string
 	if a := r.FormValue("author"); a != "" {
+		if err := validation.ValidateText(a, "author", validation.MaxAuthor); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		author = &a
 	}
 	if p := r.FormValue("publisher_url"); p != "" {
+		if err := validation.ValidateURL(p); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		publisherURL = &p
 	}
 	if i := r.FormValue("isbn"); i != "" {
+		if err := validation.ValidateISBN(i); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		isbn = &i
 	}
 	if d := r.FormValue("description"); d != "" {
+		if err := validation.ValidateText(d, "description", validation.MaxDescription); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		description = &d
 	}
+	if s := r.FormValue("slack_webhook_url"); s != "" {
+		if err := validation.ValidateURL(s); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		slackWebhookURL = &s
+	}
 
-	if err := h.DB.UpdateBook(bookID, title, author, publisherURL, isbn, description); err != nil {
+	if err := h.DB.UpdateBook(bookID, title, author, publisherURL, isbn, description, slackWebhookURL); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
@@ -601,6 +747,13 @@ func (h *Handler) CreatePost(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Missing required fields", http.StatusBadRequest)
 		return
 	}
+
+	// Validate and sanitize body
+	if err := validation.ValidateText(body, "body", validation.MaxPostBody); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	body = validation.SanitizeMarkdown(body)
 
 	// Get book_id from edition
 	var bookID string
@@ -643,6 +796,28 @@ func (h *Handler) CreatePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Send Slack notification asynchronously
+	go func() {
+		book, err := h.DB.GetBook(edition.BookID)
+		if err != nil || book.SlackWebhookURL == nil {
+			return // No webhook configured or error fetching book
+		}
+
+		event := notification.NotificationEvent{
+			Type:         "post",
+			BookTitle:    book.Title,
+			PageLabel:    pageLabel,
+			EditionLabel: edition.Label,
+			Author:       user.GitHubUsername,
+			Content:      body,
+			URL:          fmt.Sprintf("%s/b/%s/e/%s/p/%s", h.BaseURL, edition.BookID, editionID, pageLabel),
+		}
+
+		if err := notification.SendSlackNotification(*book.SlackWebhookURL, event); err != nil {
+			log.Printf("Failed to send Slack notification: %v", err)
+		}
+	}()
+
 	// Redirect back to the page (edition already retrieved for validation)
 	http.Redirect(w, r, "/b/"+edition.BookID+"/e/"+editionID+"/p/"+pageLabel, http.StatusSeeOther)
 }
@@ -666,6 +841,12 @@ func (h *Handler) CreateEdition(w http.ResponseWriter, r *http.Request) {
 
 	if id == "" || bookID == "" || label == "" || editionOrderStr == "" {
 		http.Error(w, "Missing required fields", http.StatusBadRequest)
+		return
+	}
+
+	// Validate label
+	if err := validation.ValidateText(label, "label", validation.MaxEditionLabel); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 

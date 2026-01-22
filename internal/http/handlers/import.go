@@ -58,8 +58,9 @@ func (h *Handler) ImportPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := map[string]interface{}{
-		"User":  user,
-		"Books": books,
+		"User":    user,
+		"Books":   books,
+		"Request": r,
 	}
 
 	if err := h.Templates.ExecuteTemplate(w, "import.html", data); err != nil {

@@ -69,6 +69,7 @@
                         <td>{{.CreatedAt.Format "2006-01-02"}}</td>
                         <td>
                             <form action="/admin/system-admins/remove" method="POST" style="display: inline;" onsubmit="return confirm('本当に「{{.GitHubUsername}}」をシステム管理者から削除しますか？');">
+                                <input type="hidden" name="csrf_token" value="{{csrf_token $.Request}}">
                                 <input type="hidden" name="github_id" value="{{.GitHubID}}">
                                 <button type="submit" class="btn-danger-small">削除</button>
                             </form>
@@ -83,6 +84,7 @@
 
             <h3>システム管理者を追加</h3>
             <form action="/admin/system-admins/add" method="POST">
+                <input type="hidden" name="csrf_token" value="{{csrf_token .Request}}">
                 <div>
                     <label for="github_username">GitHub ユーザー名:</label>
                     <input type="text" id="github_username" name="github_username" required placeholder="例: octocat">
@@ -101,6 +103,7 @@
         <section class="create-book">
             <h2>新しい書籍を登録</h2>
             <form action="/admin/books" method="POST">
+                <input type="hidden" name="csrf_token" value="{{csrf_token .Request}}">
                 <div>
                     <label for="id">書籍ID (slug):</label>
                     <input type="text" id="id" name="id" required placeholder="例: go-programming">
@@ -136,6 +139,7 @@
                             <a href="/b/{{.ID}}" class="btn-link">閲覧</a>
                             <a href="/b/{{.ID}}/admin" class="btn-link">管理</a>
                             <form action="/admin/books/delete" method="POST" style="display: inline;" onsubmit="return confirm('本当に「{{.Title}}」を削除しますか？\n\nこの操作は取り消せません。\n版/刷、正誤情報、コメントなど、すべての関連データが削除されます。');">
+                                <input type="hidden" name="csrf_token" value="{{csrf_token $.Request}}">
                                 <input type="hidden" name="book_id" value="{{.ID}}">
                                 <button type="submit" class="btn-danger-small">削除</button>
                             </form>

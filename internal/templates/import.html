@@ -179,6 +179,7 @@ $ ./github-export -owner LambdaNote -repo errata-typesystems-1-1 -token ghp_YOUR
                 <h2>📤 インポート実行</h2>
 
                 <form action="/admin/import-execute" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{csrf_token .Request}}">
                     <div class="form-group">
                         <label for="book_id">書籍を選択:</label>
                         <select id="book_id" name="book_id" required onchange="loadEditions()">
