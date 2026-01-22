@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{.Book.Title}} - 正誤一覧 - 書籍正誤管理</title>
+    <title>{{.Book.Title}} - 正誤一覧 - ラムダノート書籍正誤情報</title>
+    <link rel="icon" href="/static/images/favicon.ico" type="image/x-icon">
     <link rel="stylesheet" href="/static/css/style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
@@ -285,7 +286,9 @@
 <body>
     <header>
         <nav>
-            <a href="/">ホーム</a>
+            <a href="https://www.lambdanote.com" class="logo-link">
+                <img src="/static/images/lambdanote-logo.png" alt="ラムダノート" class="header-logo">
+            </a>
             {{if .User}}
             <span class="nav-separator">|</span>
             <a href="/admin">管理画面</a>
@@ -302,7 +305,7 @@
     </header>
     <main>
         <nav class="breadcrumb">
-            <a href="/">ホーム</a> &gt;
+            <a href="/">書籍正誤情報</a> &gt;
             {{.Book.Title}}
         </nav>
 
@@ -487,7 +490,7 @@
         {{end}}
     </main>
     <footer>
-        <p>&copy; 2025 書籍正誤管理システム</p>
+        <p>&copy; 2025 ラムダノート株式会社</p>
     </footer>
 
     <script>

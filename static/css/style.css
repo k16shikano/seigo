@@ -28,6 +28,22 @@ header nav a:hover {
     text-decoration: underline;
 }
 
+.logo-link {
+    display: inline-block;
+    vertical-align: middle;
+}
+
+.logo-link:hover {
+    text-decoration: none;
+    opacity: 0.8;
+}
+
+.header-logo {
+    height: 40px;
+    width: auto;
+    vertical-align: middle;
+}
+
 .nav-separator {
     margin: 0 0.5rem;
     color: #95a5a6;
@@ -303,6 +319,42 @@ button:hover {
     font-size: 1rem;
     margin-top: 1rem;
     margin-bottom: 0.5rem;
+}
+
+.badge-fixed {
+    display: inline-block;
+    margin-left: 0.5rem;
+    padding: 0.2rem 0.5rem;
+    background-color: #27ae60;
+    color: white;
+    font-size: 0.75rem;
+    font-weight: bold;
+    border-radius: 3px;
+    white-space: nowrap;
+}
+
+/* Task list styles */
+.task-list-item {
+    display: flex;
+    align-items: center;
+    margin-bottom: 0.5rem;
+}
+
+.task-list-item input[type="checkbox"] {
+    margin-right: 0.5rem;
+    flex-shrink: 0;
+}
+
+.task-list-text {
+    display: inline;
+    line-height: 1.6;
+}
+
+.task-list-item .badge-fixed {
+    margin-left: 0.5rem;
+    font-size: 0.65rem;
+    padding: 0.15rem 0.4rem;
+    vertical-align: middle;
 }
 
 /* Sections */

@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>書籍正誤管理システム</title>
+    <title>ラムダノート発行書籍の正誤情報</title>
+    <link rel="icon" href="/static/images/favicon.ico" type="image/x-icon">
     <link rel="stylesheet" href="/static/css/style.css">
     <style>
         .book-list-home {
@@ -44,7 +45,9 @@
 <body>
     <header>
         <nav>
-            <a href="/">ホーム</a>
+            <a href="https://www.lambdanote.com" class="logo-link">
+                <img src="/static/images/lambdanote-logo.png" alt="ラムダノート" class="header-logo">
+            </a>
             {{if .User}}
             <span class="nav-separator">|</span>
             <a href="/admin">管理画面</a>
@@ -60,7 +63,7 @@
         </nav>
     </header>
     <main>
-        <h1>書籍正誤管理システム</h1>
+        <h1>ラムダノート発行書籍の正誤情報</h1>
         <p class="lead">書籍の正誤情報と参考情報を管理・閲覧できます</p>
 
         <section class="search-sort-section">
@@ -120,7 +123,7 @@
         </section>
     </main>
     <footer>
-        <p>&copy; 2025 書籍正誤管理システム</p>
+        <p>&copy; 2025 ラムダノート株式会社</p>
     </footer>
 </body>
 </html>

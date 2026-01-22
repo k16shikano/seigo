@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GitHubからインポート - 書籍正誤管理</title>
+    <title>GitHubからインポート - ラムダノート書籍正誤情報</title>
+    <link rel="icon" href="/static/images/favicon.ico" type="image/x-icon">
     <link rel="stylesheet" href="/static/css/style.css">
     <style>
         .import-container {
@@ -114,7 +115,9 @@
 <body>
     <header>
         <nav>
-            <a href="/">ホーム</a>
+            <a href="https://www.lambdanote.com" class="logo-link">
+                <img src="/static/images/lambdanote-logo.png" alt="ラムダノート" class="header-logo">
+            </a>
             <span class="nav-separator">|</span>
             <a href="/admin">管理画面</a>
             {{if .User}}
@@ -208,7 +211,7 @@ $ ./github-export -owner LambdaNote -repo errata-typesystems-1-1 -token ghp_YOUR
         </div>
     </main>
     <footer>
-        <p>&copy; 2025 書籍正誤管理システム</p>
+        <p>&copy; 2025 ラムダノート株式会社</p>
     </footer>
 
     <script>
