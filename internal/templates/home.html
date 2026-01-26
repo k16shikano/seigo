@@ -48,16 +48,18 @@
             <a href="https://www.lambdanote.com" class="logo-link">
                 <img src="/static/images/lambdanote-logo.png" alt="ラムダノート" class="header-logo">
             </a>
-            {{if .User}}
+            {{if .IsSystemAdmin}}
             <span class="nav-separator">|</span>
             <a href="/admin">管理画面</a>
+            {{end}}
+            {{if .User}}
             <span class="nav-right">
                 <span class="user-info">{{.User.GitHubUsername}}</span>
                 <a href="/auth/logout">ログアウト</a>
             </span>
             {{else}}
             <span class="nav-right">
-                <a href="/auth/login">ログイン</a>
+                <a href="/auth/login">GitHubでログイン</a>
             </span>
             {{end}}
         </nav>
@@ -113,10 +115,10 @@
             <p><a href="/">すべての書籍を表示</a></p>
             {{else}}
             <p>まだ書籍が登録されていません。</p>
-            {{if .User}}
+            {{if .IsSystemAdmin}}
             <p><a href="/admin">管理画面</a>から書籍を登録できます。</p>
             {{else}}
-            <p>書籍を登録するには<a href="/auth/login">ログイン</a>してください。</p>
+            <p>書籍を登録するには管理者権限が必要です。</p>
             {{end}}
             {{end}}
             {{end}}

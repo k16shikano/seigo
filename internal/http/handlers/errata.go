@@ -139,11 +139,17 @@ func (h *Handler) EditionErrata(w http.ResponseWriter, r *http.Request) {
 	// Get user from context
 	user := middleware.GetUserFromContext(r.Context())
 
+	isSystemAdmin := false
+	if user != nil {
+		isSystemAdmin = h.IsSystemAdminOrInDB(user.GitHubID)
+	}
+
 	data := map[string]interface{}{
 		"Book":            book,
 		"Edition":         edition,
 		"PagesWithErrata": pagesWithErrata,
 		"User":            user,
+		"IsSystemAdmin":   isSystemAdmin,
 		"Request":         r,
 	}
 
@@ -175,11 +181,16 @@ func (h *Handler) BookErrata(w http.ResponseWriter, r *http.Request) {
 	if len(editions) == 0 {
 		// No editions yet
 		user := middleware.GetUserFromContext(r.Context())
+		isSystemAdmin := false
+		if user != nil {
+			isSystemAdmin = h.IsSystemAdminOrInDB(user.GitHubID)
+		}
 		data := map[string]interface{}{
-			"Book":     book,
-			"Editions": editions,
-			"User":     user,
-			"Request":  r,
+			"Book":          book,
+			"Editions":      editions,
+			"User":          user,
+			"IsSystemAdmin": isSystemAdmin,
+			"Request":       r,
 		}
 		if err := h.Templates.ExecuteTemplate(w, "book_errata.html", data); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -371,12 +382,18 @@ func (h *Handler) BookErrata(w http.ResponseWriter, r *http.Request) {
 	// Get user from context
 	user := middleware.GetUserFromContext(r.Context())
 
+	isSystemAdmin := false
+	if user != nil {
+		isSystemAdmin = h.IsSystemAdminOrInDB(user.GitHubID)
+	}
+
 	data := map[string]interface{}{
 		"Book":            book,
 		"Editions":        editions,
 		"SelectedEdition": selectedEdition,
 		"PagesWithErrata": pagesWithErrata,
 		"User":            user,
+		"IsSystemAdmin":   isSystemAdmin,
 		"CurrentPage":     page,
 		"TotalPages":      totalPages,
 		"TotalItems":      totalItems,

@@ -289,16 +289,18 @@
             <a href="https://www.lambdanote.com" class="logo-link">
                 <img src="/static/images/lambdanote-logo.png" alt="ラムダノート" class="header-logo">
             </a>
-            {{if .User}}
+            {{if .IsSystemAdmin}}
             <span class="nav-separator">|</span>
             <a href="/admin">管理画面</a>
+            {{end}}
+            {{if .User}}
             <span class="nav-right">
                 <span class="user-info">{{.User.GitHubUsername}}</span>
                 <a href="/auth/logout">ログアウト</a>
             </span>
             {{else}}
             <span class="nav-right">
-                <a href="/auth/login">ログイン</a>
+                <a href="/auth/login">GitHubでログイン</a>
             </span>
             {{end}}
         </nav>
@@ -475,8 +477,8 @@
         </section>
 
         <div class="page-check-section" style="margin: 2rem 0 1rem 0; padding: 1.5rem; background-color: #e8f4f8; border: 1px solid #3498db; border-radius: 4px;" data-book-id="{{.Book.ID}}" data-edition-id="{{.SelectedEdition.ID}}" data-max-page="{{if .SelectedEdition.PageCountHint}}{{.SelectedEdition.PageCountHint}}{{else}}0{{end}}">
-            <h3 style="margin-top: 0; color: #2c3e50;">📖 特定のページの正誤を確認する</h3>
-            <p style="color: #555; margin-bottom: 1rem;">ページ番号を入力すると、そのページの正誤情報や報告を確認できます。まだ報告されていない誤りがある場合は、報告することもできます。</p>
+            <h3 style="margin-top: 0; color: #2c3e50;">📖 特定のページの正誤を確認</h3>
+            <p style="color: #555; margin-bottom: 1rem;">まだ報告されていない誤りの報告もこちらから（GitHubアカウントが必要）。</p>
             <form onsubmit="goToPage(event)" style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
                 <label for="page-input" style="font-weight: bold; color: #2c3e50;">ページ番号:</label>
                 <input type="text" id="page-input" placeholder="例: 42, i, a-1" required style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px; flex: 1; min-width: 200px;">

@@ -72,12 +72,18 @@ func (h *Handler) CrossEditionPage(w http.ResponseWriter, r *http.Request) {
 	// Get user from context
 	user := middleware.GetUserFromContext(r.Context())
 
+	isSystemAdmin := false
+	if user != nil {
+		isSystemAdmin = h.IsSystemAdminOrInDB(user.GitHubID)
+	}
+
 	data := map[string]interface{}{
-		"Book":         book,
-		"PageLabel":    pageLabel,
-		"PageNorm":     pageNorm,
-		"EditionPages": editionPages,
-		"User":         user,
+		"Book":          book,
+		"PageLabel":     pageLabel,
+		"PageNorm":      pageNorm,
+		"EditionPages":  editionPages,
+		"User":          user,
+		"IsSystemAdmin": isSystemAdmin,
 	}
 
 	if err := h.Templates.ExecuteTemplate(w, "cross_edition_page.html", data); err != nil {

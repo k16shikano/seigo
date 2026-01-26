@@ -43,12 +43,18 @@ func (h *Handler) Home(w http.ResponseWriter, r *http.Request) {
 	// Get user from context (set by middleware)
 	user := middleware.GetUserFromContext(r.Context())
 
+	isSystemAdmin := false
+	if user != nil {
+		isSystemAdmin = h.IsSystemAdminOrInDB(user.GitHubID)
+	}
+
 	data := map[string]interface{}{
-		"Books":   books,
-		"User":    user,
-		"Search":  search,
-		"Sort":    sortBy,
-		"Request": r,
+		"Books":         books,
+		"User":          user,
+		"IsSystemAdmin": isSystemAdmin,
+		"Search":        search,
+		"Sort":          sortBy,
+		"Request":       r,
 	}
 
 	if err := h.Templates.ExecuteTemplate(w, "home.html", data); err != nil {
@@ -115,13 +121,19 @@ func (h *Handler) BookDetail(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	isSystemAdmin := false
+	if user != nil {
+		isSystemAdmin = h.IsSystemAdminOrInDB(user.GitHubID)
+	}
+
 	data := map[string]interface{}{
-		"Book":         book,
-		"Editions":     editions,
-		"User":         user,
-		"IsBookAdmin":  isBookAdmin,
-		"RecentErrata": recentErrata,
-		"Request":      r,
+		"Book":          book,
+		"Editions":      editions,
+		"User":          user,
+		"IsBookAdmin":   isBookAdmin,
+		"IsSystemAdmin": isSystemAdmin,
+		"RecentErrata":  recentErrata,
+		"Request":       r,
 	}
 
 	if err := h.Templates.ExecuteTemplate(w, "book.html", data); err != nil {
@@ -252,6 +264,11 @@ func (h *Handler) PageDetail(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	isSystemAdmin := false
+	if user != nil {
+		isSystemAdmin = h.IsSystemAdminOrInDB(user.GitHubID)
+	}
+
 	data := map[string]interface{}{
 		"Book":          book,
 		"Edition":       edition,
@@ -262,6 +279,7 @@ func (h *Handler) PageDetail(w http.ResponseWriter, r *http.Request) {
 		"Editions":      editions,
 		"User":          user,
 		"IsBookAdmin":   isBookAdmin,
+		"IsSystemAdmin": isSystemAdmin,
 		"UserReactions": userReactions,
 		"Request":       r,
 	}
