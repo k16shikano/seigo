@@ -11,6 +11,17 @@ body {
     background-color: #f5f5f5;
 }
 
+body::before {
+    content: "試験運用中";
+    display: block;
+    background: #e67e22;
+    color: white;
+    text-align: center;
+    padding: 0.4rem;
+    font-size: 0.85rem;
+    font-weight: bold;
+}
+
 header {
     background-color: #2c3e50;
     color: white;
@@ -100,6 +111,148 @@ h3 {
     color: #34495e;
     margin-top: 1rem;
     margin-bottom: 0.5rem;
+}
+
+.book-description {
+    color: #666;
+    line-height: 1.8;
+    margin: 1rem 0;
+}
+
+.book-description p {
+    margin: 0.75em 0;
+}
+
+.book-description ul,
+.book-description ol {
+    margin: 0.75em 0;
+    margin-left: 2em;
+    padding-left: 0;
+}
+
+.book-description li {
+    margin: 0.25em 0;
+}
+
+.book-description blockquote {
+    margin: 1em 0 1em 1em;
+    padding: 0.5em 1em;
+    border-left: 3px solid #ccc;
+    color: #555;
+    background-color: #f9f9f9;
+}
+
+.book-description h1,
+.book-description h2,
+.book-description h3,
+.book-description h4,
+.book-description h5,
+.book-description h6 {
+    margin: 1em 0 0.5em;
+    color: #34495e;
+}
+
+.book-description h1 { font-size: 1.4em; }
+.book-description h2 { font-size: 1.3em; }
+.book-description h3 { font-size: 1.2em; }
+.book-description h4 { font-size: 1.1em; }
+
+.book-description code {
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 0.9em;
+    padding: 0.2em 0.4em;
+    background-color: #f5f5f5;
+    border-radius: 3px;
+}
+
+.book-description pre {
+    margin: 1em 0;
+    padding: 1em;
+    background-color: #f5f5f5;
+    border-radius: 4px;
+    overflow-x: auto;
+}
+
+.book-description pre code {
+    padding: 0;
+    background-color: transparent;
+}
+
+.book-description a {
+    color: #3498db;
+    text-decoration: none;
+}
+
+.book-description a:hover {
+    text-decoration: underline;
+}
+
+.book-description table {
+    border-collapse: collapse;
+    margin: 1em 0;
+    width: 100%;
+}
+
+.book-description th,
+.book-description td {
+    border: 1px solid #ddd;
+    padding: 0.5em 0.75em;
+    text-align: left;
+}
+
+.book-description th {
+    background-color: #f5f5f5;
+    font-weight: bold;
+}
+
+.book-description hr {
+    border: none;
+    border-top: 1px solid #ddd;
+    margin: 1.5em 0;
+}
+
+.book-description img {
+    max-width: 100%;
+    height: auto;
+}
+
+/* Filter Section */
+.filter-section {
+    margin: 1rem 0;
+    padding: 0.75rem;
+    background-color: #f8f9fa;
+    border-radius: 4px;
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.filter-label {
+    font-weight: bold;
+    color: #2c3e50;
+}
+
+.filter-link {
+    padding: 0.4rem 0.8rem;
+    border-radius: 4px;
+    text-decoration: none;
+    border: 1px solid #ddd;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+.filter-active {
+    background-color: #3498db;
+    color: white;
+}
+
+.filter-inactive {
+    background-color: white;
+    color: #555;
+}
+
+.filter-inactive:hover {
+    background-color: #ecf0f1;
 }
 
 .lead {

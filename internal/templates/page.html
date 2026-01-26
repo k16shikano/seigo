@@ -529,7 +529,7 @@
 </section>
 
 <!-- 既存アイテムの編集フォーム (管理者専用) -->
-{{if or .Errata .References}}
+{{if and .IsBookAdmin (or .Errata .References)}}
 <section class="edit-erratum admin-only">
     <h3>🔧 正誤情報を編集 (管理者専用)</h3>
 

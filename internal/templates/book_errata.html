@@ -356,10 +356,10 @@
         </div>
 
         {{if .SelectedEdition}}
-        <div class="filter-section" style="margin: 1rem 0; padding: 0.75rem; background-color: #f8f9fa; border-radius: 4px; display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-            <label style="font-weight: bold; color: #2c3e50;">表示:</label>
-            <a href="/b/{{.Book.ID}}?edition={{.SelectedEdition.ID}}" class="filter-link {{if ne .FilterType "post"}}active{{end}}" style="padding: 0.4rem 0.8rem; border-radius: 4px; text-decoration: none; color: #555; background-color: {{if ne .FilterType "post"}}#3498db{{else}}white{{end}}; color: {{if ne .FilterType "post"}}white{{else}}#555{{end}}; border: 1px solid #ddd;">正誤あり</a>
-            <a href="/b/{{.Book.ID}}?edition={{.SelectedEdition.ID}}&filter=post" class="filter-link {{if eq .FilterType "post"}}active{{end}}" style="padding: 0.4rem 0.8rem; border-radius: 4px; text-decoration: none; background-color: {{if eq .FilterType "post"}}#3498db{{else}}white{{end}}; color: {{if eq .FilterType "post"}}white{{else}}#555{{end}}; border: 1px solid #ddd;">報告・コメントのみ</a>
+        <div class="filter-section">
+            <label class="filter-label">表示:</label>
+            <a href="/b/{{.Book.ID}}?edition={{.SelectedEdition.ID}}" class="filter-link {{if ne .FilterType "post"}}filter-active{{else}}filter-inactive{{end}}">正誤あり</a>
+            <a href="/b/{{.Book.ID}}?edition={{.SelectedEdition.ID}}&filter=post" class="filter-link {{if eq .FilterType "post"}}filter-active{{else}}filter-inactive{{end}}">報告・コメントのみ</a>
         </div>
 
         <section class="errata-section">
