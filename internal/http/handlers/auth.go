@@ -26,6 +26,20 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		SameSite: http.SameSiteLaxMode,
 	})
 
+	// Store the original page URL to redirect back after login
+	returnTo := r.Referer()
+	if returnTo != "" {
+		http.SetCookie(w, &http.Cookie{
+			Name:     "oauth_return_to",
+			Value:    returnTo,
+			Path:     "/",
+			MaxAge:   600, // 10 minutes
+			HttpOnly: true,
+			Secure:   true,
+			SameSite: http.SameSiteLaxMode,
+		})
+	}
+
 	authURL := h.GitHubConfig.GetAuthURL(state)
 	http.Redirect(w, r, authURL, http.StatusTemporaryRedirect)
 }
@@ -97,8 +111,20 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) {
 
 	fmt.Printf("Session created successfully for user %s (ID: %s)\n", githubUser.Login, githubID)
 
-	// Redirect to home
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	// Redirect to the original page, or home if not available
+	redirectTo := "/"
+	if returnCookie, err := r.Cookie("oauth_return_to"); err == nil && returnCookie.Value != "" {
+		redirectTo = returnCookie.Value
+		// Clear the return cookie
+		http.SetCookie(w, &http.Cookie{
+			Name:     "oauth_return_to",
+			Value:    "",
+			Path:     "/",
+			MaxAge:   -1,
+			HttpOnly: true,
+		})
+	}
+	http.Redirect(w, r, redirectTo, http.StatusSeeOther)
 }
 
 // Logout clears the session
