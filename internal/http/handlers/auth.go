@@ -130,5 +130,10 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) {
 // Logout clears the session
 func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 	h.SessionManager.ClearSession(w)
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	// Redirect back to the original page
+	redirectTo := r.Referer()
+	if redirectTo == "" {
+		redirectTo = "/"
+	}
+	http.Redirect(w, r, redirectTo, http.StatusSeeOther)
 }
