@@ -6,6 +6,7 @@ import (
 	"html/template"
 	"log"
 	"net/http"
+	"net/url"
 	"seigo/internal/auth"
 	"seigo/internal/db"
 	"seigo/internal/http/middleware"
@@ -169,7 +170,7 @@ func (h *Handler) PageDetail(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Upsert page
-	pageNorm, err := h.DB.UpsertPage(editionID, pageLabel, nil)
+	pageNorm, err := h.DB.UpsertPage(bookID, editionID, pageLabel, nil)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -355,7 +356,7 @@ func (h *Handler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// Redirect back to the page
-		http.Redirect(w, r, "/b/"+edition.BookID+"/e/"+editionID+"/p/"+pageLabel, http.StatusSeeOther)
+		redirectToBookPage(w, r, edition.BookID, editionID, pageLabel)
 		return
 	}
 
@@ -430,7 +431,7 @@ func (h *Handler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Redirect back to the page
-	http.Redirect(w, r, "/b/"+edition.BookID+"/e/"+editionID+"/p/"+pageLabel, http.StatusSeeOther)
+	redirectToBookPage(w, r, edition.BookID, editionID, pageLabel)
 }
 
 // CreateItem handles item creation
@@ -453,6 +454,7 @@ func (h *Handler) CreateItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	bookID := r.FormValue("book_id")
 	editionID := r.FormValue("edition_id")
 	pageLabel := r.FormValue("page_label")
 	itemType := r.FormValue("item_type")
@@ -461,7 +463,7 @@ func (h *Handler) CreateItem(w http.ResponseWriter, r *http.Request) {
 	correction := r.FormValue("correction")
 	note := r.FormValue("note")
 
-	if editionID == "" || pageLabel == "" || itemType == "" {
+	if bookID == "" || editionID == "" || pageLabel == "" || itemType == "" {
 		http.Error(w, "Missing required fields", http.StatusBadRequest)
 		return
 	}
@@ -502,9 +504,8 @@ func (h *Handler) CreateItem(w http.ResponseWriter, r *http.Request) {
 		body = validation.SanitizeMarkdown(body)
 	}
 
-	// Get book_id from edition
-	var bookID string
-	err := h.DB.QueryRow("SELECT book_id FROM editions WHERE id = ?", editionID).Scan(&bookID)
+	// Resolve edition within this book (edition IDs are scoped per book)
+	edition, err := h.DB.GetEdition(bookID, editionID)
 	if err != nil {
 		http.Error(w, "Edition not found", http.StatusNotFound)
 		return
@@ -523,13 +524,6 @@ func (h *Handler) CreateItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Get edition for validation
-	edition, err := h.DB.GetEdition(bookID, editionID)
-	if err != nil {
-		http.Error(w, "Edition not found", http.StatusNotFound)
-		return
-	}
-
 	// Validate page label
 	maxPage := 0
 	if edition.PageCountHint != nil {
@@ -543,7 +537,7 @@ func (h *Handler) CreateItem(w http.ResponseWriter, r *http.Request) {
 	pageNorm := page.NormalizePageLabel(pageLabel)
 
 	// Ensure page exists (create if it doesn't)
-	_, err = h.DB.UpsertPage(editionID, pageLabel, nil)
+	_, err = h.DB.UpsertPage(bookID, editionID, pageLabel, nil)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -577,7 +571,7 @@ func (h *Handler) CreateItem(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Save item with creator information
-	_, err = h.DB.CreateItem(editionID, pageNorm, itemType, body, locationPtr, correctionPtr, notePtr, isFixed, fixedFromEditionID, &user.GitHubID)
+	_, err = h.DB.CreateItem(bookID, editionID, pageNorm, itemType, body, locationPtr, correctionPtr, notePtr, isFixed, fixedFromEditionID, &user.GitHubID)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -585,6 +579,11 @@ func (h *Handler) CreateItem(w http.ResponseWriter, r *http.Request) {
 
 	// Send Slack notification asynchronously
 	go func() {
+		defer func() {
+			if rec := recover(); rec != nil {
+				log.Printf("panic in CreateItem slack goroutine: %v", rec)
+			}
+		}()
 		book, err := h.DB.GetBook(edition.BookID)
 		if err != nil || book.SlackWebhookURL == nil {
 			return // No webhook configured or error fetching book
@@ -616,7 +615,7 @@ func (h *Handler) CreateItem(w http.ResponseWriter, r *http.Request) {
 	}()
 
 	// Redirect back to the page
-	http.Redirect(w, r, "/b/"+edition.BookID+"/e/"+editionID+"/p/"+pageLabel, http.StatusSeeOther)
+	redirectToBookPage(w, r, edition.BookID, editionID, pageLabel)
 }
 
 // CreateBook handles book creation
@@ -757,11 +756,12 @@ func (h *Handler) CreatePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	bookID := r.FormValue("book_id")
 	editionID := r.FormValue("edition_id")
 	pageLabel := r.FormValue("page_label")
 	body := r.FormValue("body")
 
-	if editionID == "" || pageLabel == "" || body == "" {
+	if bookID == "" || editionID == "" || pageLabel == "" || body == "" {
 		http.Error(w, "Missing required fields", http.StatusBadRequest)
 		return
 	}
@@ -773,15 +773,7 @@ func (h *Handler) CreatePost(w http.ResponseWriter, r *http.Request) {
 	}
 	body = validation.SanitizeMarkdown(body)
 
-	// Get book_id from edition
-	var bookID string
-	err := h.DB.QueryRow("SELECT book_id FROM editions WHERE id = ?", editionID).Scan(&bookID)
-	if err != nil {
-		http.Error(w, "Edition not found", http.StatusNotFound)
-		return
-	}
-
-	// Get edition for validation
+	// Resolve edition within this book (edition IDs are scoped per book)
 	edition, err := h.DB.GetEdition(bookID, editionID)
 	if err != nil {
 		http.Error(w, "Edition not found", http.StatusNotFound)
@@ -801,14 +793,14 @@ func (h *Handler) CreatePost(w http.ResponseWriter, r *http.Request) {
 	pageNorm := page.NormalizePageLabel(pageLabel)
 
 	// Get or create the PageItem for this page
-	pageItem, err := h.DB.GetOrCreatePageItem(editionID, pageNorm)
+	pageItem, err := h.DB.GetOrCreatePageItem(bookID, editionID, pageNorm)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 
 	// Create post attached to the PageItem
-	_, err = h.DB.CreatePost(editionID, pageNorm, &pageItem.ID, body, user.GitHubID)
+	_, err = h.DB.CreatePost(bookID, editionID, pageNorm, &pageItem.ID, body, user.GitHubID)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -816,6 +808,11 @@ func (h *Handler) CreatePost(w http.ResponseWriter, r *http.Request) {
 
 	// Send Slack notification asynchronously
 	go func() {
+		defer func() {
+			if rec := recover(); rec != nil {
+				log.Printf("panic in CreatePost slack goroutine: %v", rec)
+			}
+		}()
 		book, err := h.DB.GetBook(edition.BookID)
 		if err != nil || book.SlackWebhookURL == nil {
 			return // No webhook configured or error fetching book
@@ -837,7 +834,7 @@ func (h *Handler) CreatePost(w http.ResponseWriter, r *http.Request) {
 	}()
 
 	// Redirect back to the page (edition already retrieved for validation)
-	http.Redirect(w, r, "/b/"+edition.BookID+"/e/"+editionID+"/p/"+pageLabel, http.StatusSeeOther)
+	redirectToBookPage(w, r, edition.BookID, editionID, pageLabel)
 }
 
 // CreateEdition handles edition creation
@@ -887,4 +884,13 @@ func (h *Handler) CreateEdition(w http.ResponseWriter, r *http.Request) {
 	}
 
 	http.Redirect(w, r, "/b/"+bookID, http.StatusSeeOther)
+}
+
+// redirectToBookPage redirects to /b/{book}/e/{edition}/p/{page} with path segments escaped for valid Location headers.
+func redirectToBookPage(w http.ResponseWriter, r *http.Request, bookID, editionID, pageLabel string) {
+	loc := fmt.Sprintf("/b/%s/e/%s/p/%s",
+		url.PathEscape(bookID),
+		url.PathEscape(editionID),
+		url.PathEscape(pageLabel))
+	http.Redirect(w, r, loc, http.StatusSeeOther)
 }

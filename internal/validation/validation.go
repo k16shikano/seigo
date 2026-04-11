@@ -30,6 +30,11 @@ var (
 
 	// ISBN-10 or ISBN-13 format
 	isbnPattern = regexp.MustCompile(`^(978|979)?[0-9\-]{9,13}[0-9X]$`)
+
+	sanitizeScriptRE = regexp.MustCompile(`(?i)<script[^>]*>.*?</script>`)
+	sanitizeJSURLRE  = regexp.MustCompile(`(?i)javascript:`)
+	// data: URLs (Go regexp does not support Perl-style (?!…) lookahead)
+	sanitizeDataURLRE = regexp.MustCompile(`(?i)data:[^\s)"']+`)
 )
 
 // ValidateBookID validates book ID format and length
@@ -86,17 +91,16 @@ func ValidateISBN(isbn string) error {
 
 // SanitizeMarkdown removes potentially dangerous content from markdown
 func SanitizeMarkdown(md string) string {
-	// Remove <script> tags
-	scriptPattern := regexp.MustCompile(`(?i)<script[^>]*>.*?</script>`)
-	md = scriptPattern.ReplaceAllString(md, "")
+	md = sanitizeScriptRE.ReplaceAllString(md, "")
+	md = sanitizeJSURLRE.ReplaceAllString(md, "")
 
-	// Remove javascript: URLs
-	jsPattern := regexp.MustCompile(`(?i)javascript:`)
-	md = jsPattern.ReplaceAllString(md, "")
-
-	// Remove data: URLs (except images)
-	dataPattern := regexp.MustCompile(`(?i)data:(?!image/)`)
-	md = dataPattern.ReplaceAllString(md, "")
+	// Remove data: URLs except data:image/… (RE2 has no negative lookahead)
+	md = sanitizeDataURLRE.ReplaceAllStringFunc(md, func(m string) string {
+		if strings.HasPrefix(strings.ToLower(m), "data:image/") {
+			return m
+		}
+		return ""
+	})
 
 	return md
 }

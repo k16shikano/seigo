@@ -104,7 +104,7 @@ func (h *Handler) ImportFromGitHub(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// インポート処理
-	stats, err := h.importIssues(editionID, user.GitHubID, importData)
+	stats, err := h.importIssues(bookID, editionID, user.GitHubID, importData)
 	if err != nil {
 		http.Error(w, fmt.Sprintf("Import failed: %v", err), http.StatusInternalServerError)
 		return
@@ -128,14 +128,11 @@ type ImportStats struct {
 	UsersCreated  int
 }
 
-func (h *Handler) importIssues(editionID, importerGitHubID string, data ImportData) (*ImportStats, error) {
+func (h *Handler) importIssues(bookID, editionID, importerGitHubID string, data ImportData) (*ImportStats, error) {
 	stats := &ImportStats{}
 
-	// Get book_id from edition
-	var bookID string
-	err := h.DB.QueryRow("SELECT book_id FROM editions WHERE id = ?", editionID).Scan(&bookID)
-	if err != nil {
-		return stats, fmt.Errorf("failed to get book_id for edition %s: %w", editionID, err)
+	if _, err := h.DB.GetEdition(bookID, editionID); err != nil {
+		return stats, fmt.Errorf("edition not found for book %s edition %s: %w", bookID, editionID, err)
 	}
 
 	// ユーザーのマッピング（GitHubユーザー名 -> システムユーザー）
@@ -151,7 +148,7 @@ func (h *Handler) importIssues(editionID, importerGitHubID string, data ImportDa
 		_, err := h.DB.GetPage(bookID, editionID, pageNorm)
 		if err != nil {
 			// ページが存在しない場合は作成
-			_, err := h.DB.UpsertPage(editionID, issue.PageLabel, nil)
+			_, err := h.DB.UpsertPage(bookID, editionID, issue.PageLabel, nil)
 			if err != nil {
 				return stats, fmt.Errorf("failed to create page %s: %v", issue.PageLabel, err)
 			}

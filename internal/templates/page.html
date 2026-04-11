@@ -427,7 +427,7 @@
                     {{$userReaction := index $.UserReactions $postID}}
 
                     <form action="/reactions/{{if $userReaction}}remove{{else}}add{{end}}" method="POST" style="display: inline;">
-                        <input type="hidden" name="csrf_token" value="{{csrf_token .Request}}">
+                        <input type="hidden" name="csrf_token" value="{{csrf_token $.Request}}">
                         <input type="hidden" name="item_id" value="{{$postID}}">
                         {{if not $userReaction}}
                         <input type="hidden" name="reaction_type" value="plus_one">
@@ -439,7 +439,7 @@
                     </form>
 
                     <form action="/reactions/{{if eq $userReaction "minus_one"}}remove{{else}}add{{end}}" method="POST" style="display: inline;">
-                        <input type="hidden" name="csrf_token" value="{{csrf_token .Request}}">
+                        <input type="hidden" name="csrf_token" value="{{csrf_token $.Request}}">
                         <input type="hidden" name="item_id" value="{{$postID}}">
                         {{if ne $userReaction "minus_one"}}
                         <input type="hidden" name="reaction_type" value="minus_one">
@@ -455,7 +455,7 @@
                     <span style="font-size: 0.7em; color: #999; margin-right: 0.25rem;">(管理者用)</span>
 
                     <form action="/reactions/{{if eq $userReaction "under_review"}}remove{{else}}add{{end}}" method="POST" style="display: inline;">
-                        <input type="hidden" name="csrf_token" value="{{csrf_token .Request}}">
+                        <input type="hidden" name="csrf_token" value="{{csrf_token $.Request}}">
                         <input type="hidden" name="item_id" value="{{$postID}}">
                         {{if ne $userReaction "under_review"}}
                         <input type="hidden" name="reaction_type" value="under_review">
@@ -467,7 +467,7 @@
                     </form>
 
                     <form action="/reactions/{{if eq $userReaction "not_an_erratum"}}remove{{else}}add{{end}}" method="POST" style="display: inline;">
-                        <input type="hidden" name="csrf_token" value="{{csrf_token .Request}}">
+                        <input type="hidden" name="csrf_token" value="{{csrf_token $.Request}}">
                         <input type="hidden" name="item_id" value="{{$postID}}">
                         {{if ne $userReaction "not_an_erratum"}}
                         <input type="hidden" name="reaction_type" value="not_an_erratum">
@@ -510,7 +510,8 @@
     <p class="section-desc">このページについての誤りや疑問点を報告できます。Markdown（GFM）で書式を整えることができます。</p>
     {{if .User}}
     <form action="/posts" method="POST">
-        <input type="hidden" name="csrf_token" value="{{csrf_token .Request}}">
+        <input type="hidden" name="csrf_token" value="{{csrf_token $.Request}}">
+        <input type="hidden" name="book_id" value="{{.Book.ID}}">
         <input type="hidden" name="edition_id" value="{{.Edition.ID}}">
         <input type="hidden" name="page_label" value="{{.Page.PageLabel}}">
 
@@ -539,6 +540,7 @@
         <form action="/items/update" method="POST" style="margin-top: 1rem;">
             <input type="hidden" name="csrf_token" value="{{csrf_token $.Request}}">
             <input type="hidden" name="item_id" value="{{$item.ID}}">
+            <input type="hidden" name="book_id" value="{{$.Book.ID}}">
             <input type="hidden" name="edition_id" value="{{$.Edition.ID}}">
             <input type="hidden" name="page_label" value="{{$.Page.PageLabel}}">
             <input type="hidden" name="item_type" value="erratum">
@@ -577,6 +579,7 @@
         <form action="/items/update" method="POST" style="margin-top: 1rem;">
             <input type="hidden" name="csrf_token" value="{{csrf_token $.Request}}">
             <input type="hidden" name="item_id" value="{{$item.ID}}">
+            <input type="hidden" name="book_id" value="{{$.Book.ID}}">
             <input type="hidden" name="edition_id" value="{{$.Edition.ID}}">
             <input type="hidden" name="page_label" value="{{$.Page.PageLabel}}">
             <input type="hidden" name="item_type" value="reference">
@@ -599,7 +602,8 @@
     <h3>✍️ 正誤情報を作成 (管理者専用)</h3>
     <p class="section-desc">報告をまとめて、正誤情報として清書できます。Markdown（GFM）で書式を整えることができます。</p>
     <form action="/items" method="POST">
-        <input type="hidden" name="csrf_token" value="{{csrf_token .Request}}">
+        <input type="hidden" name="csrf_token" value="{{csrf_token $.Request}}">
+        <input type="hidden" name="book_id" value="{{.Book.ID}}">
         <input type="hidden" name="edition_id" value="{{.Edition.ID}}">
         <input type="hidden" name="page_label" value="{{.Page.PageLabel}}">
 
@@ -703,7 +707,7 @@ if (document.getElementById('type_erratum_create')) {
         ⚠️ このページを削除すると、このページのすべての正誤情報とコメントが削除されます。この操作は取り消せません。
     </p>
     <form action="/admin/pages/delete" method="POST" style="display: inline;" onsubmit="return confirm('本当にこのページ（{{.Page.PageLabel}}）を削除しますか？\n\nこの操作は取り消せません。\nこのページのすべての正誤情報とコメントが削除されます。');">
-        <input type="hidden" name="csrf_token" value="{{csrf_token .Request}}">
+        <input type="hidden" name="csrf_token" value="{{csrf_token $.Request}}">
         <input type="hidden" name="edition_id" value="{{.Edition.ID}}">
         <input type="hidden" name="page_norm" value="{{.Page.PageNorm}}">
         <input type="hidden" name="book_id" value="{{.Book.ID}}">

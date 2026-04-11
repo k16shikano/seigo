@@ -1,6 +1,6 @@
 # Binaries
 seigo
-app
+/app
 github-export
 migrate-page-sort
 migrate-erratum-multifield

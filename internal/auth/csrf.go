@@ -1,94 +1,101 @@
 package auth
 
 import (
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
+	"encoding/binary"
 	"errors"
 	"net/http"
-	"sync"
 	"time"
 )
 
-// CSRFManager handles CSRF token generation and validation
+const (
+	csrfNonceLen = 16
+	csrfTimeLen  = 8
+	csrfHMACLen  = sha256.Size
+	csrfRawLen   = csrfNonceLen + csrfTimeLen + csrfHMACLen
+	csrfValidFor = 4 * time.Hour
+)
+
+// CSRFManager issues HMAC-signed tokens that need no server-side storage.
+// Tokens remain valid until csrfValidFor elapses (reusable for double-submit, multiple tabs, multi-instance deploys).
 type CSRFManager struct {
-	tokens map[string]time.Time
-	mu     sync.RWMutex
+	key []byte
 }
 
-// NewCSRFManager creates a new CSRF manager
-func NewCSRFManager() *CSRFManager {
-	manager := &CSRFManager{
-		tokens: make(map[string]time.Time),
-	}
-	// Start cleanup goroutine
-	go manager.cleanup()
-	return manager
+// NewCSRFManager builds a signer. Use the same secret strength as the session HMAC key.
+func NewCSRFManager(hmacKey string) *CSRFManager {
+	return &CSRFManager{key: []byte(hmacKey)}
 }
 
-// GenerateToken generates a new CSRF token
+// GenerateToken returns a new signed token.
 func (m *CSRFManager) GenerateToken() (string, error) {
-	b := make([]byte, 32)
-	if _, err := rand.Read(b); err != nil {
+	if len(m.key) == 0 {
+		return "", errors.New("CSRF key is empty")
+	}
+	nonce := make([]byte, csrfNonceLen)
+	if _, err := rand.Read(nonce); err != nil {
 		return "", err
 	}
-	token := base64.URLEncoding.EncodeToString(b)
+	issued := make([]byte, csrfTimeLen)
+	binary.BigEndian.PutUint64(issued, uint64(time.Now().Unix()))
 
-	m.mu.Lock()
-	m.tokens[token] = time.Now().Add(1 * time.Hour)
-	m.mu.Unlock()
+	mac := hmac.New(sha256.New, m.key)
+	mac.Write(nonce)
+	mac.Write(issued)
+	sig := mac.Sum(nil)
 
-	return token, nil
+	raw := make([]byte, 0, csrfRawLen)
+	raw = append(raw, nonce...)
+	raw = append(raw, issued...)
+	raw = append(raw, sig...)
+	return base64.RawURLEncoding.EncodeToString(raw), nil
 }
 
-// ValidateToken validates a CSRF token and removes it
+// ValidateToken checks the signature and expiry. The token is not consumed (safe to retry the same form).
 func (m *CSRFManager) ValidateToken(token string) error {
 	if token == "" {
 		return errors.New("empty CSRF token")
 	}
-
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	expiry, exists := m.tokens[token]
-	if !exists {
+	if len(m.key) == 0 {
+		return errors.New("CSRF key is empty")
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(token)
+	if err != nil || len(raw) != csrfRawLen {
 		return errors.New("invalid CSRF token")
 	}
 
-	if time.Now().After(expiry) {
-		delete(m.tokens, token)
+	nonce := raw[:csrfNonceLen]
+	issuedBytes := raw[csrfNonceLen : csrfNonceLen+csrfTimeLen]
+	gotMAC := raw[csrfNonceLen+csrfTimeLen:]
+
+	mac := hmac.New(sha256.New, m.key)
+	mac.Write(nonce)
+	mac.Write(issuedBytes)
+	expected := mac.Sum(nil)
+	if subtle.ConstantTimeCompare(gotMAC, expected) != 1 {
+		return errors.New("invalid CSRF token")
+	}
+
+	issued := time.Unix(int64(binary.BigEndian.Uint64(issuedBytes)), 0)
+	now := time.Now()
+	if issued.After(now.Add(5 * time.Minute)) {
+		return errors.New("invalid CSRF token")
+	}
+	if now.Sub(issued) > csrfValidFor {
 		return errors.New("expired CSRF token")
 	}
-
-	// Remove token after validation (one-time use)
-	delete(m.tokens, token)
 	return nil
-}
-
-// cleanup periodically removes expired tokens
-func (m *CSRFManager) cleanup() {
-	ticker := time.NewTicker(10 * time.Minute)
-	defer ticker.Stop()
-
-	for range ticker.C {
-		m.mu.Lock()
-		now := time.Now()
-		for token, expiry := range m.tokens {
-			if now.After(expiry) {
-				delete(m.tokens, token)
-			}
-		}
-		m.mu.Unlock()
-	}
 }
 
 // GetTokenFromRequest extracts CSRF token from request
 func GetTokenFromRequest(r *http.Request) string {
-	// Try form value first
 	if token := r.FormValue("csrf_token"); token != "" {
 		return token
 	}
-	// Try header
 	return r.Header.Get("X-CSRF-Token")
 }
 

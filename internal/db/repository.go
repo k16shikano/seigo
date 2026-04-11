@@ -218,17 +218,11 @@ func (db *DB) CreateEdition(id, bookID, label string, editionOrder int, pageCoun
 	return err
 }
 
-// UpsertPage creates or updates a page
-func (db *DB) UpsertPage(editionID, pageLabel string, pageSort *int) (string, error) {
+// UpsertPage creates or updates a page.
+// bookID and editionID must refer to the same row in editions (composite key after migration 007).
+func (db *DB) UpsertPage(bookID, editionID, pageLabel string, pageSort *int) (string, error) {
 	pageNorm := page.NormalizePageLabel(pageLabel)
 	now := time.Now().UTC().Format(time.RFC3339)
-
-	// Get book_id from edition (for new schema with composite keys)
-	var bookID string
-	err := db.QueryRow("SELECT book_id FROM editions WHERE id = ?", editionID).Scan(&bookID)
-	if err != nil {
-		return "", fmt.Errorf("failed to get book_id for edition %s: %w", editionID, err)
-	}
 
 	// Calculate page_sort automatically if not provided
 	var sortValue int
@@ -238,7 +232,7 @@ func (db *DB) UpsertPage(editionID, pageLabel string, pageSort *int) (string, er
 		sortValue = page.CalculatePageSort(pageLabel)
 	}
 
-	_, err = db.Exec(`
+	_, err := db.Exec(`
 		INSERT INTO pages (book_id, edition_id, page_norm, page_label, page_sort, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(book_id, edition_id, page_norm) DO UPDATE SET
@@ -349,14 +343,7 @@ func (db *DB) GetPageItems(bookID, editionID, pageNorm string) ([]model.PageItem
 }
 
 // GetOrCreatePageItem gets the single PageItem for a page, creating an empty one if it doesn't exist
-func (db *DB) GetOrCreatePageItem(editionID, pageNorm string) (*model.PageItem, error) {
-	// Get book_id from edition first
-	var bookID string
-	err := db.QueryRow("SELECT book_id FROM editions WHERE id = ?", editionID).Scan(&bookID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get book_id for edition %s: %w", editionID, err)
-	}
-
+func (db *DB) GetOrCreatePageItem(bookID, editionID, pageNorm string) (*model.PageItem, error) {
 	// Try to get existing item
 	items, err := db.GetPageItems(bookID, editionID, pageNorm)
 	if err != nil {
@@ -394,7 +381,7 @@ func (db *DB) GetOrCreatePageItem(editionID, pageNorm string) (*model.PageItem, 
 }
 
 // CreateItem creates a new item
-func (db *DB) CreateItem(editionID, pageNorm, itemType, body string, location, correction, note *string, isFixed bool, fixedFromEditionID *string, createdBy *string) (string, error) {
+func (db *DB) CreateItem(bookID, editionID, pageNorm, itemType, body string, location, correction, note *string, isFixed bool, fixedFromEditionID *string, createdBy *string) (string, error) {
 	id := ulid.Make().String()
 	now := time.Now().UTC().Format(time.RFC3339)
 	isFixedInt := 0
@@ -402,14 +389,7 @@ func (db *DB) CreateItem(editionID, pageNorm, itemType, body string, location, c
 		isFixedInt = 1
 	}
 
-	// Get book_id from edition
-	var bookID string
-	err := db.QueryRow("SELECT book_id FROM editions WHERE id = ?", editionID).Scan(&bookID)
-	if err != nil {
-		return "", fmt.Errorf("failed to get book_id for edition %s: %w", editionID, err)
-	}
-
-	_, err = db.Exec(`
+	_, err := db.Exec(`
 		INSERT INTO items (id, book_id, edition_id, page_norm, item_type, body, location, correction, note, is_fixed, fixed_from_edition_id, created_by, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`, id, bookID, editionID, pageNorm, itemType, body, location, correction, note, isFixedInt, fixedFromEditionID, createdBy, now, now)
@@ -850,18 +830,11 @@ func (db *DB) GetReferencesByEdition(bookID, editionID string) ([]model.PageItem
 }
 
 // CreatePost creates a new post/comment
-func (db *DB) CreatePost(editionID, pageNorm string, itemID *string, body, createdBy string) (string, error) {
+func (db *DB) CreatePost(bookID, editionID, pageNorm string, itemID *string, body, createdBy string) (string, error) {
 	id := ulid.Make().String()
 	now := time.Now().UTC().Format(time.RFC3339)
 
-	// Get book_id from edition
-	var bookID string
-	err := db.QueryRow("SELECT book_id FROM editions WHERE id = ?", editionID).Scan(&bookID)
-	if err != nil {
-		return "", fmt.Errorf("failed to get book_id for edition %s: %w", editionID, err)
-	}
-
-	_, err = db.Exec(`
+	_, err := db.Exec(`
 		INSERT INTO posts (id, book_id, edition_id, page_norm, item_id, body, created_by, created_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 	`, id, bookID, editionID, pageNorm, itemID, body, createdBy, now)

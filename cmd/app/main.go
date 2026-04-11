@@ -75,8 +75,8 @@ func main() {
 	// Create session manager
 	sessionManager := auth.NewSessionManager(sessionHMACKey)
 
-	// Create CSRF manager
-	csrfManager := auth.NewCSRFManager()
+	// Create CSRF manager (stateless HMAC; same key family as session signing)
+	csrfManager := auth.NewCSRFManager(sessionHMACKey)
 
 	// Create handler
 	h := &handlers.Handler{
