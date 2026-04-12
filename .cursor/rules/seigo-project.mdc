@@ -1,0 +1,25 @@
+---
+description: Seigo プロジェクトの前提・制約（エージェント向け）
+alwaysApply: true
+---
+
+# Seigo（書籍正誤管理）
+
+詳細はリポジトリ直下の **`AGENTS.md`** を読むこと。ここでは変更時に誤りやすい点のみ。
+
+## 必須
+
+- **`editions` は `(book_id, id)` でスコープされる。** `edition_id` だけで `book_id` を解決するクエリを書かない。ページ・ item・post まわりは **`book_id` を明示**（`UpsertPage`, `CreateItem`, `CreatePost`, `GetOrCreatePageItem` 等）。
+- **テンプレートの `{{range}}` 内**で HTTP リクエストや CSRF が必要なら **`$.Request`**（ルート）。`.Request` はループ要素に無いことが多い。
+- **`regexp.MustCompile`**: Go は RE2。**`(?!…)` 等の Perl 拡張は使えない**（`SanitizeMarkdown` 等で panic 原因になり得る）。
+- **CSRF**: `SESSION_HMAC_KEY` 由来の **HMAC ステートレス**。**インメモリのワンタイム map は廃止済み**。
+
+## 入口ファイル
+
+- ルート・ミドルウェア: `cmd/app/main.go`
+- 主要ハンドラ: `internal/http/handlers/handlers.go`, `errata.go`
+- DB: `internal/db/repository.go`, `db/migrations/`
+
+## デプロイ
+
+- Fly.io: `flyctl deploy --remote-only`（詳細は `DEVELOPERS.md` / `DEPLOY.md`）
